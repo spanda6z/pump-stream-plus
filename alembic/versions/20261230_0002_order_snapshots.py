@@ -48,7 +48,9 @@ def upgrade() -> None:
         JOIN services AS s ON s.id = p.service_id
         WHERE o.package_id = p.id
           AND (
-            o.service_name_snapshot IS NULL
+            o.service_code_snapshot IS NULL
+            OR o.service_name_snapshot IS NULL
+            OR o.package_code_snapshot IS NULL
             OR o.package_name_snapshot IS NULL
           )
     """))
