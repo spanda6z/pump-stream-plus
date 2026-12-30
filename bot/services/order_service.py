@@ -56,14 +56,6 @@ class OrderService:
         await self.session.flush()
         return user
 
-    async def generate_reference(self) -> str:
-        settings = SettingsService(self.session)
-        prefix = await settings.get_invoice_prefix()
-        result = await self.session.execute(select(func.count(Order.id)))
-        count = result.scalar() or 0
-        next_num = count + 1
-        return f"{prefix}-{next_num:06d}"
-
     async def create_order(
         self,
         user: User,
@@ -85,7 +77,12 @@ class OrderService:
             .execution_options(populate_existing=True)
         )
         package = package_result.scalar_one_or_none()
-        if package is None or not package.is_active:
+        if (
+            package is None
+            or not package.is_active
+            or package.service is None
+            or not package.service.is_active
+        ):
             raise ValueError("This package is no longer available.")
 
         settings = SettingsService(self.session)
@@ -215,10 +212,8 @@ class OrderService:
                 note=note,
             )
         )
-        if new_status == PaymentStatus.PAYMENT_CONFIRMED and order.status == OrderStatus.AWAITING_PAYMENT:
-            await self.update_order_status(
-                order, OrderStatus.PAYMENT_CONFIRMED, admin_telegram_id, "Payment confirmed"
-            )
+        # Payment and fulfilment are independent workflows. Confirming funds
+        # must not silently advance the order/fulfilment status.
         await self.session.flush()
 
     async def get_dashboard_stats(self) -> dict:
