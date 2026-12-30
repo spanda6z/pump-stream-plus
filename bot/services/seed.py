@@ -203,7 +203,7 @@ async def seed_initial_data(session: AsyncSession) -> None:
             "answer": (
                 "After confirming your order you will receive an invoice containing the exact amount "
                 "in SOL and the official payment wallet address. Send the exact amount from a wallet "
-                "you control. Keep your transaction signature for reference."
+                "you control. Contact Admin Support with your order reference if you need help."
             ),
             "sort_order": 4,
         },
