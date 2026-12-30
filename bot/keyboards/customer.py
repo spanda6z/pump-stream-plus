@@ -23,10 +23,17 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     )
     builder.row(
         InlineKeyboardButton(text="📋  My Orders", callback_data="menu:my_orders"),
+        InlineKeyboardButton(text="🧭  Our Services", callback_data="menu:services"),
+    )
+    builder.row(
+        InlineKeyboardButton(text="👤  My Account", callback_data="menu:account"),
         InlineKeyboardButton(text="💬  Support", callback_data="menu:support"),
     )
     builder.row(
+        InlineKeyboardButton(text="📣  Announcements", callback_data="menu:announcements"),
         InlineKeyboardButton(text="❓  FAQ", callback_data="menu:faq"),
+    )
+    builder.row(
         InlineKeyboardButton(text="📄  Documents", callback_data="menu:documents"),
     )
     return builder.as_markup()
@@ -181,4 +188,18 @@ def cancel_kb() -> InlineKeyboardMarkup:
     builder.row(
         InlineKeyboardButton(text="✕  Cancel", callback_data="order:cancel")
     )
+    return builder.as_markup()
+
+
+def announcements_kb(announcements) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for announcement in announcements:
+        title = announcement.title[:55] + ("…" if len(announcement.title) > 55 else "")
+        builder.row(
+            InlineKeyboardButton(
+                text=f"📣  {title}",
+                callback_data=f"announcement:{announcement.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="«  Main Menu", callback_data="menu:main"))
     return builder.as_markup()
