@@ -107,7 +107,7 @@ class OrderService:
         prefix = await settings.get_invoice_prefix()
         order = Order(
             # Temporary unique value avoids collisions when two customers order concurrently.
-            reference=f"{prefix}-NEW-{uuid4().hex}",
+            reference=f"T-{uuid4().hex[:24]}",
             user_id=user.id,
             package_id=package.id,
             submission_key=submission_key,
