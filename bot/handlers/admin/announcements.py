@@ -90,8 +90,8 @@ async def add_announcement_title(message: Message, state: FSMContext) -> None:
 @router.message(AdminStates.adding_announcement_body)
 async def add_announcement_body(message: Message, session: AsyncSession, state: FSMContext) -> None:
     body = (message.text or "").strip()
-    if not body or len(body) > 3500:
-        await message.answer("Announcement body must be between 1 and 3500 characters.")
+    if not body or len(escape(body)) > 2500:
+        await message.answer("Announcement body is too long after formatting (maximum 2,500 rendered characters).")
         return
     data = await state.get_data()
     item = Announcement(
