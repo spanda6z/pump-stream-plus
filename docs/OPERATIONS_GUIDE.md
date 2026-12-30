@@ -28,7 +28,7 @@ For each incoming order:
 5. Keep the order/fulfilment status unchanged until the team is ready to handle the work.
 6. Notify the customer if further information is needed.
 
-Payment and fulfilment are independent. Marking payment confirmed does not start promotional fulfilment or mark the order complete.
+Payment and fulfilment are independent. Marking payment confirmed does not start promotional fulfilment or mark the order complete. The migration also normalises older payment-derived order statuses while preserving the dedicated payment status.
 
 If the invoice displays **NOT CONFIGURED**, do not ask the customer to send funds. Configure the official wallet in **Bot Settings** and resolve the invoice with the customer before payment.
 
