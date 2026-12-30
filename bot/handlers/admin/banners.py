@@ -50,17 +50,15 @@ async def toggle_banner(callback: CallbackQuery, session: AsyncSession) -> None:
     if banner is None:
         await callback.answer("Banner not found.", show_alert=True)
         return
+    all_banners = list((await session.execute(
+        select(Banner).with_for_update()
+    )).scalars().all())
     if banner.is_active:
         banner.is_active = False
     else:
-        await session.execute(
-            select(Banner).where(Banner.is_active.is_(True)).with_for_update()
-        )
-        active = list((await session.execute(
-            select(Banner).where(Banner.is_active.is_(True))
-        )).scalars().all())
-        for item in active:
-            item.is_active = False
+        for item in all_banners:
+            if item.id != banner.id:
+                item.is_active = False
         banner.is_active = True
     await session.commit()
     await callback.answer("Banner updated.")
@@ -88,10 +86,10 @@ async def upload_banner(message: Message, session: AsyncSession, state: FSMConte
         await message.answer("Banner caption is too long for Telegram.")
         return
 
-    active = list((await session.execute(
-        select(Banner).where(Banner.is_active.is_(True))
+    existing_banners = list((await session.execute(
+        select(Banner).with_for_update()
     )).scalars().all())
-    for item in active:
+    for item in existing_banners:
         item.is_active = False
 
     title = caption.splitlines()[0][:255] if caption else "Pump Stream Welcome Banner"
