@@ -29,13 +29,13 @@ async def service_catalogue(callback: CallbackQuery, session: AsyncSession) -> N
         packages = list(packages_result.scalars().all())
         if not packages:
             continue
-        lines.extend([f"<b>{escape(service.name)}</b>"])
+        lines.extend([f"<b>{escape(service.name[:25])}</b>"])
         if service.description:
-            lines.append(escape(service.description[:50]))
+            lines.append(escape(service.description[:25]))
         for package in packages:
-            details = (package.duration_or_qty or package.inclusions or "")[:50]
+            details = (package.duration_or_qty or package.inclusions or "")[:25]
             lines.append(
-                f"• {escape(package.name)} — <b>{package.price_sol:g} SOL</b>"
+                f"• {escape(package.name[:25])} — <b>{package.price_sol:g} SOL</b>"
                 + (f" · {escape(details)}" if details else "")
             )
         lines.append("")
