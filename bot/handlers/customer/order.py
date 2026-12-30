@@ -1,0 +1,338 @@
+"""Customer order flow: service → package → details → review → confirm."""
+
+from decimal import Decimal
+from typing import Optional
+
+from aiogram import Router, F, Bot
+from aiogram.types import Message, CallbackQuery
+from aiogram.fsm.context import FSMContext
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from bot.config import get_settings
+from bot.db.models import Service, Package
+from bot.keyboards.customer import (
+    services_kb,
+    packages_kb,
+    order_review_kb,
+    cancel_kb,
+    main_menu_kb,
+)
+from bot.services.order_service import OrderService
+from bot.services.invoice_service import InvoiceService
+from bot.services.settings_service import SettingsService
+from bot.states import OrderStates
+
+router = Router(name="order")
+
+
+@router.callback_query(F.data == "menu:order")
+async def start_order(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
+    await state.clear()
+    result = await session.execute(
+        select(Service).where(Service.is_active.is_(True)).order_by(Service.sort_order)
+    )
+    services = list(result.scalars().all())
+    if not services:
+        await callback.answer("No services available at the moment.", show_alert=True)
+        return
+    await state.set_state(OrderStates.selecting_service)
+    await callback.message.edit_text(
+        "<b>Select a promotional service</b>\n\nChoose one of the options below.",
+        reply_markup=services_kb(services),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(OrderStates.selecting_service, F.data.startswith("service:"))
+async def select_service(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
+    service_id = int(callback.data.split(":")[1])
+    result = await session.execute(
+        select(Service).where(Service.id == service_id, Service.is_active.is_(True))
+    )
+    service = result.scalar_one_or_none()
+    if not service:
+        await callback.answer("Service not found.", show_alert=True)
+        return
+
+    pkgs = await session.execute(
+        select(Package)
+        .where(Package.service_id == service.id, Package.is_active.is_(True))
+        .order_by(Package.sort_order)
+    )
+    packages = list(pkgs.scalars().all())
+    if not packages:
+        await callback.answer("No packages available for this service.", show_alert=True)
+        return
+
+    await state.update_data(service_id=service.id, service_name=service.name)
+    await state.set_state(OrderStates.selecting_package)
+    await callback.message.edit_text(
+        f"<b>{service.name}</b>\n\nSelect a package:",
+        reply_markup=packages_kb(packages, service.id),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(OrderStates.selecting_package, F.data.startswith("package:"))
+async def select_package(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
+    package_id = int(callback.data.split(":")[1])
+    result = await session.execute(
+        select(Package)
+        .where(Package.id == package_id, Package.is_active.is_(True))
+        .options(selectinload(Package.service))
+    )
+    package = result.scalar_one_or_none()
+    if not package:
+        await callback.answer("Package not found.", show_alert=True)
+        return
+
+    await state.update_data(
+        package_id=package.id,
+        package_name=package.name,
+        price_sol=str(package.price_sol),
+        inclusions=package.inclusions or "",
+        duration_or_qty=package.duration_or_qty or "",
+        service_code=package.service.code if package.service else "",
+    )
+    await state.set_state(OrderStates.entering_project_name)
+    await callback.message.edit_text(
+        "<b>Project / Token Name</b>\n\nPlease enter the full name of your project or token.",
+        reply_markup=cancel_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(OrderStates.entering_project_name)
+async def enter_project_name(message: Message, state: FSMContext) -> None:
+    name = (message.text or "").strip()
+    if len(name) < 2 or len(name) > 200:
+        await message.answer("Please enter a valid project name (2–200 characters).")
+        return
+    await state.update_data(project_name=name)
+    await state.set_state(OrderStates.entering_ticker)
+    await message.answer(
+        "<b>Token Ticker</b>\n\nEnter the token ticker (e.g. PUMP).",
+        reply_markup=cancel_kb(),
+        parse_mode="HTML",
+    )
+
+
+@router.message(OrderStates.entering_ticker)
+async def enter_ticker(message: Message, state: FSMContext) -> None:
+    ticker = (message.text or "").strip().lstrip("$").upper()
+    if len(ticker) < 1 or len(ticker) > 20:
+        await message.answer("Please enter a valid ticker (1–20 characters).")
+        return
+    await state.update_data(token_ticker=ticker)
+    await state.set_state(OrderStates.entering_pump_url)
+    await message.answer(
+        "<b>Pump.fun Token URL</b>\n\nPaste the full Pump.fun URL for your token.",
+        reply_markup=cancel_kb(),
+        parse_mode="HTML",
+    )
+
+
+@router.message(OrderStates.entering_pump_url)
+async def enter_pump_url(message: Message, state: FSMContext) -> None:
+    url = (message.text or "").strip()
+    if not url.startswith("http") or "pump.fun" not in url.lower():
+        await message.answer(
+            "Please provide a valid Pump.fun URL (must contain pump.fun)."
+        )
+        return
+    if len(url) > 500:
+        await message.answer("URL is too long.")
+        return
+    await state.update_data(pump_fun_url=url)
+    await state.set_state(OrderStates.entering_contact)
+    await message.answer(
+        "<b>Contact</b>\n\nEnter your Telegram username (without @) or preferred contact.",
+        reply_markup=cancel_kb(),
+        parse_mode="HTML",
+    )
+
+
+@router.message(OrderStates.entering_contact)
+async def enter_contact(message: Message, state: FSMContext) -> None:
+    contact = (message.text or "").strip().lstrip("@")
+    if len(contact) < 2 or len(contact) > 64:
+        await message.answer("Please enter a valid username or contact.")
+        return
+    await state.update_data(contact_username=contact)
+
+    data = await state.get_data()
+    service_code = data.get("service_code", "")
+
+    if service_code == "takes":
+        prompt = (
+            "<b>Additional Information (Takes)</b>\n\n"
+            "Provide:\n"
+            "• Video / media link (if any)\n"
+            "• Preferred promotional content / messaging\n"
+            "• Any additional instructions\n\n"
+            "You can write everything in one message."
+        )
+    elif service_code == "callouts":
+        prompt = (
+            "<b>Additional Information (Callouts)</b>\n\n"
+            "Provide preferred promotional message and any extra instructions."
+        )
+    else:
+        prompt = (
+            "<b>Additional Information (Livestream)</b>\n\n"
+            "Provide livestream preferences, project highlights, and any extra instructions."
+        )
+
+    await state.set_state(OrderStates.entering_extra)
+    await message.answer(prompt, reply_markup=cancel_kb(), parse_mode="HTML")
+
+
+@router.message(OrderStates.entering_extra)
+async def enter_extra(message: Message, state: FSMContext) -> None:
+    extra = (message.text or "").strip()
+    if len(extra) > 2000:
+        await message.answer("Please keep additional instructions under 2000 characters.")
+        return
+    await state.update_data(extra_data=extra or None)
+    await show_review(message, state)
+
+
+async def show_review(message: Message, state: FSMContext) -> None:
+    data = await state.get_data()
+    text = (
+        "<b>PUMP STREAM — ORDER SUMMARY</b>\n\n"
+        f"<b>Service:</b> {data.get('service_name')}\n"
+        f"<b>Package:</b> {data.get('package_name')}\n"
+        f"<b>Details:</b> {data.get('duration_or_qty') or '—'}\n"
+        f"<b>Inclusions:</b> {data.get('inclusions') or '—'}\n\n"
+        f"<b>Project:</b> {data.get('project_name')}\n"
+        f"<b>Ticker:</b> ${data.get('token_ticker')}\n"
+        f"<b>Pump.fun:</b> {data.get('pump_fun_url')}\n"
+        f"<b>Contact:</b> @{data.get('contact_username')}\n"
+    )
+    if data.get("extra_data"):
+        text += f"\n<b>Additional notes:</b>\n{data.get('extra_data')}\n"
+    text += f"\n<b>Total:</b> {data.get('price_sol')} SOL\n\n"
+    text += "Please review carefully before confirming."
+
+    await state.set_state(OrderStates.reviewing_order)
+    await message.answer(text, reply_markup=order_review_kb(), parse_mode="HTML")
+
+
+@router.callback_query(OrderStates.reviewing_order, F.data == "order:edit")
+async def edit_order(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(OrderStates.entering_project_name)
+    await callback.message.edit_text(
+        "<b>Project / Token Name</b>\n\nPlease enter the full name of your project or token.",
+        reply_markup=cancel_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "order:cancel")
+async def cancel_order(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await callback.message.edit_text(
+        "Order cancelled.\n\nYou can start again anytime from the main menu.",
+        reply_markup=main_menu_kb(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(OrderStates.reviewing_order, F.data == "order:confirm")
+async def confirm_order(
+    callback: CallbackQuery,
+    session: AsyncSession,
+    state: FSMContext,
+    bot: Bot,
+) -> None:
+    data = await state.get_data()
+    required = ["package_id", "project_name", "token_ticker", "pump_fun_url", "price_sol"]
+    if not all(k in data for k in required):
+        await callback.answer("Order data incomplete. Please start again.", show_alert=True)
+        await state.clear()
+        return
+
+    order_svc = OrderService(session)
+    inv_svc = InvoiceService(session)
+    settings = get_settings()
+
+    user = await order_svc.get_or_create_user(
+        telegram_id=callback.from_user.id,
+        username=callback.from_user.username,
+        first_name=callback.from_user.first_name,
+        last_name=callback.from_user.last_name,
+    )
+
+    result = await session.execute(
+        select(Package)
+        .where(Package.id == data["package_id"])
+        .options(selectinload(Package.service))
+    )
+    package = result.scalar_one_or_none()
+    if not package:
+        await callback.answer("Package no longer available.", show_alert=True)
+        await state.clear()
+        return
+
+    order = await order_svc.create_order(
+        user=user,
+        package=package,
+        project_name=data["project_name"],
+        token_ticker=data["token_ticker"],
+        pump_fun_url=data["pump_fun_url"],
+        contact_username=data.get("contact_username"),
+        extra_data=data.get("extra_data"),
+        total_sol=Decimal(data["price_sol"]),
+    )
+    invoice = await inv_svc.create_invoice(order)
+    await session.commit()
+
+    order = await order_svc.get_order_by_id(order.id)
+
+    inv_text = inv_svc.format_invoice_message(order, invoice)
+    await callback.message.edit_text(
+        f"<b>Order received</b>\n\n"
+        f"Reference: <code>{order.reference}</code>\n\n"
+        f"Your invoice is below. Please complete payment and notify support with the transaction signature.",
+        parse_mode="HTML",
+    )
+    await callback.message.answer(inv_text, parse_mode="Markdown")
+
+    try:
+        pdf_bytes = inv_svc.generate_pdf(order, invoice)
+        from aiogram.types import BufferedInputFile
+        await callback.message.answer_document(
+            BufferedInputFile(pdf_bytes, filename=f"{invoice.reference}.pdf"),
+            caption=f"Invoice {invoice.reference}",
+        )
+    except Exception:
+        pass
+
+    await callback.message.answer(
+        "Thank you. You can track this order under <b>My Orders</b>.",
+        reply_markup=main_menu_kb(),
+        parse_mode="HTML",
+    )
+    await state.clear()
+    await callback.answer()
+
+    admin_text = (
+        f"<b>New Order</b>\n"
+        f"Ref: <code>{order.reference}</code>\n"
+        f"Service: {package.service.name if package.service else '—'}\n"
+        f"Package: {package.name} · {order.total_sol:g} SOL\n"
+        f"Project: {order.project_name} (${order.token_ticker})\n"
+        f"Customer: @{order.contact_username or callback.from_user.username} ({callback.from_user.id})"
+    )
+    for admin_id in settings.admin_id_list:
+        try:
+            await bot.send_message(admin_id, admin_text, parse_mode="HTML")
+        except Exception:
+            pass
