@@ -1,6 +1,7 @@
 """Order creation, reference generation, and status management."""
 
 from datetime import datetime, timezone
+from decimal import Decimal
 from typing import List, Optional
 from uuid import uuid4
 
@@ -66,6 +67,7 @@ class OrderService:
         contact_username: Optional[str],
         extra_data: Optional[str],
         submission_key: str,
+        expected_price: Decimal,
     ) -> tuple[Order, bool]:
         existing = await self.session.scalar(
             select(Order).where(Order.submission_key == submission_key)
@@ -91,7 +93,9 @@ class OrderService:
             or package.service is None
             or not package.service.is_active
         ):
-            raise ValueError("This package is no longer available.")
+            raise ValueError("This package or service is no longer available.")
+        if package.price_sol != expected_price:
+            raise ValueError("The package price has changed. Please restart your order and review the updated price.")
 
         # Recheck after the package lock so concurrent duplicate callbacks
         # serialize before attempting the unique submission key.
