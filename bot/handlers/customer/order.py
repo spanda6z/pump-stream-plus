@@ -1,6 +1,5 @@
 """Customer order flow: service → package → details → review → confirm."""
 
-from decimal import Decimal
 from html import escape
 from typing import Optional
 
@@ -288,7 +287,6 @@ async def confirm_order(
             pump_fun_url=data["pump_fun_url"],
             contact_username=data.get("contact_username"),
             extra_data=data.get("extra_data"),
-            total_sol=Decimal(data["price_sol"]),
         )
     except ValueError:
         await session.rollback()
