@@ -43,10 +43,10 @@ async def view_my_order(callback: CallbackQuery, session: AsyncSession) -> None:
 
     text = (
         f"<b>Order {escape(order.reference)}</b>\n\n"
-        f"<b>Service:</b> {escape(order.service_name_snapshot or '—')}\n"
-        f"<b>Package:</b> {escape(order.package_name_snapshot or '—')}\n"
-        f"<b>Project:</b> {escape(order.project_name)}\n"
-        f"<b>Ticker:</b> ${escape(order.token_ticker)}\n"
+        f"<b>Service:</b> {escape((order.service_name_snapshot or '—')[:80])}\n"
+        f"<b>Package:</b> {escape((order.package_name_snapshot or '—')[:80])}\n"
+        f"<b>Project:</b> {escape(order.project_name[:100])}\n"
+        f"<b>Ticker:</b> ${escape(order.token_ticker[:30])}\n"
         f"<b>Total:</b> {order.total_sol:g} SOL\n\n"
         f"<b>Order Status:</b> {escape(order.status.value.replace('_', ' ').title())}\n"
         f"<b>Payment Status:</b> {escape(order.payment_status.value.replace('_', ' ').title())}\n"
