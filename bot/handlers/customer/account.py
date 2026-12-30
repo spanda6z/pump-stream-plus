@@ -8,6 +8,7 @@ from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import User, Order
+from bot.keyboards.customer import back_to_main_kb
 
 router = Router(name="account")
 
@@ -19,7 +20,8 @@ async def account_overview(callback: CallbackQuery, session: AsyncSession) -> No
     )
     if user is None:
         await callback.message.edit_text(
-            "Open /start first to create your Pump Stream account."
+            "Open /start first to create your Pump Stream account.",
+            reply_markup=back_to_main_kb(),
         )
         await callback.answer()
         return
@@ -41,5 +43,5 @@ async def account_overview(callback: CallbackQuery, session: AsyncSession) -> No
         "Your account is linked to your Telegram identity. "
         "For project-profile changes or account assistance, contact Admin Support."
     )
-    await callback.message.edit_text(text, parse_mode="HTML")
+    await callback.message.edit_text(text, reply_markup=back_to_main_kb(), parse_mode="HTML")
     await callback.answer()
