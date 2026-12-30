@@ -51,6 +51,7 @@ class AdminStates(StatesGroup):
 
     # Order management
     searching_order = State()
+    searching_customer = State()
     updating_status = State()
     updating_payment = State()
     adding_order_note = State()
