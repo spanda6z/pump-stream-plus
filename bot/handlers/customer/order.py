@@ -207,17 +207,17 @@ async def show_review(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     text = (
         "<b>PUMP STREAM — ORDER SUMMARY</b>\n\n"
-        f"<b>Service:</b> {escape(str(data.get('service_name') or '—'))}\n"
-        f"<b>Package:</b> {escape(str(data.get('package_name') or '—'))}\n"
-        f"<b>Details:</b> {escape(str(data.get('duration_or_qty') or '—'))}\n"
-        f"<b>Inclusions:</b> {escape(str(data.get('inclusions') or '—'))}\n\n"
-        f"<b>Project:</b> {escape(str(data.get('project_name') or '—'))}\n"
+        f"<b>Service:</b> {escape(str(data.get('service_name') or '—')[:60])}\n"
+        f"<b>Package:</b> {escape(str(data.get('package_name') or '—')[:60])}\n"
+        f"<b>Details:</b> {escape(str(data.get('duration_or_qty') or '—')[:60])}\n"
+        f"<b>Inclusions:</b> {escape(str(data.get('inclusions') or '—')[:100])}\n\n"
+        f"<b>Project:</b> {escape(str(data.get('project_name') or '—')[:100])}\n"
         f"<b>Ticker:</b> ${escape(str(data.get('token_ticker') or '—'))}\n"
         f"<b>Pump.fun:</b> {escape(str(data.get('pump_fun_url') or '—'))}\n"
-        f"<b>Contact:</b> @{escape(str(data.get('contact_username') or '—'))}\n"
+        f"<b>Contact:</b> @{escape(str(data.get('contact_username') or '—')[:50])}\n"
     )
     if data.get("extra_data"):
-        text += f"\n<b>Additional notes:</b>\n{escape(str(data.get('extra_data')))}\n"
+        text += f"\n<b>Additional notes:</b>\n{escape(str(data.get('extra_data'))[:160])}\n"
     text += f"\n<b>Total:</b> {escape(str(data.get('price_sol') or '—'))} SOL\n\n"
     text += "Please review carefully before confirming."
 
