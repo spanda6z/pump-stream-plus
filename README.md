@@ -1,0 +1,166 @@
+# Pump Stream
+
+**PROMOTION. VISIBILITY. EXPOSURE.**
+
+Professional Telegram bot for Pump.fun promotional service order intake, invoicing, and administration.
+
+> This bot is strictly an **order management and invoicing platform**.  
+> It does **not** execute campaigns, publish takes/callouts, run livestreams, or automatically verify blockchain payments.  
+> All payment confirmation and promotional fulfilment are handled manually by the administration team.
+
+---
+
+## Features
+
+### Customer
+- Clean branded main menu
+- Service & package selection (Takes / Callouts / Livestream)
+- Guided order form with review & confirm
+- Automatic invoice (message + PDF)
+- My Orders history with status & invoice access
+- Admin Support section
+- FAQ system
+- Document centre
+
+### Administrator (`/admin`)
+- Dashboard overview (counts by status)
+- Manage & search orders
+- Manual order status updates (with customer notification)
+- Manual payment status updates (with customer notification)
+- Package enable/disable
+- Configure payment wallet & support username
+- Broadcast messages to all users
+- FAQ & document visibility overview
+
+---
+
+## Stack
+
+| Component        | Technology              |
+|------------------|-------------------------|
+| Bot framework    | aiogram 3.x             |
+| Database         | PostgreSQL + SQLAlchemy |
+| Migrations       | Alembic                 |
+| PDF invoices     | ReportLab               |
+| Config           | pydantic-settings + .env|
+
+---
+
+## Quick Start
+
+### 1. Clone & environment
+
+```bash
+git clone https://github.com/spanda6z/pump-stream-plus.git
+cd pump-stream-plus
+python -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edit `.env`:
+
+```env
+BOT_TOKEN=123456:ABC-DEF...
+ADMIN_IDS=your_telegram_user_id
+DATABASE_URL=postgresql+asyncpg://user:pass@localhost:5432/pump_stream
+SUPPORT_USERNAME=YourSupportHandle
+PAYMENT_WALLET=YourSolanaWalletAddress
+```
+
+### 2. Database
+
+Create the database, then either:
+
+```bash
+# Development: tables created on startup + seed data
+python -m bot.main
+```
+
+or with Alembic:
+
+```bash
+alembic revision --autogenerate -m "initial"
+alembic upgrade head
+```
+
+### 3. Run
+
+**Polling (recommended for VPS / development):**
+
+```bash
+python -m bot.main
+```
+
+**Webhook (set `WEBHOOK_HOST` and optionally `WEBHOOK_SECRET` in `.env`):**
+
+```bash
+python -m bot.main
+# bot listens on :8080 — put a reverse proxy in front
+```
+
+---
+
+## Admin Access
+
+Only Telegram user IDs listed in `ADMIN_IDS` (or stored in the `admins` table) can use `/admin`.
+
+On first run the bot seeds:
+- 3 services (Takes, Callouts, Livestream)
+- All packages from the master prompt
+- 8 standard FAQs
+
+Configure the **payment wallet** and **support username** via Admin Panel → Bot Settings before taking real orders.
+
+---
+
+## Project Structure
+
+```
+bot/
+  config.py           # settings
+  main.py             # entry point
+  states.py           # FSM
+  db/
+    base.py
+    models.py
+  handlers/
+    customer/         # order flow, my orders, FAQ, docs, support
+    admin/            # panel, orders, settings, broadcast
+  keyboards/
+  middlewares/        # DB session + admin auth
+  services/           # order, invoice, settings, seed
+alembic/
+docs/
+```
+
+---
+
+## Important Scope Notes
+
+- Payment status is **never** changed automatically from chain data.
+- No promotional fulfilment is performed by the bot.
+- Wallet address is fully configurable; never hard-code production wallets in source.
+- Customers can only see their own orders (ownership checked by Telegram user ID).
+
+---
+
+## Deployment Tips
+
+1. Use a process manager (`systemd`, Docker, Railway, etc.).
+2. Keep `.env` out of version control.
+3. Back up the PostgreSQL database regularly.
+4. For high availability prefer webhook + reverse proxy (nginx/Caddy) with TLS.
+5. Monitor logs for Telegram API errors and database connectivity.
+
+---
+
+## License
+
+Private / proprietary for Pump Stream operations. All rights reserved.
+
+---
+
+**PUMP STREAM**  
+PROMOTION. VISIBILITY. EXPOSURE.
