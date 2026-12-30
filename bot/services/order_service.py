@@ -3,6 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
+from uuid import uuid4
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -74,11 +75,23 @@ class OrderService:
         extra_data: Optional[str],
         total_sol: Decimal,
     ) -> Order:
-        reference = await self.generate_reference()
+        if not package.is_active:
+            raise ValueError("This package is no longer available.")
+
+        # Use the current database package price, never a stale client/FSM value.
+        settings = SettingsService(self.session)
+        prefix = await settings.get_invoice_prefix()
         order = Order(
-            reference=reference,
+            # Temporary unique value avoids collisions when two customers order concurrently.
+            reference=f"{prefix}-NEW-{uuid4().hex}",
             user_id=user.id,
             package_id=package.id,
+            service_code_snapshot=package.service.code if package.service else "",
+            service_name_snapshot=package.service.name if package.service else "Service",
+            package_code_snapshot=package.code,
+            package_name_snapshot=package.name,
+            package_inclusions_snapshot=package.inclusions,
+            package_duration_snapshot=package.duration_or_qty,
             project_name=project_name,
             token_ticker=token_ticker.upper(),
             pump_fun_url=pump_fun_url,
@@ -86,9 +99,11 @@ class OrderService:
             extra_data=extra_data,
             status=OrderStatus.AWAITING_PAYMENT,
             payment_status=PaymentStatus.AWAITING_PAYMENT,
-            total_sol=total_sol,
+            total_sol=package.price_sol,
         )
         self.session.add(order)
+        await self.session.flush()
+        order.reference = f"{prefix}-{order.id:06d}"
         await self.session.flush()
 
         self.session.add(
