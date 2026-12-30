@@ -128,6 +128,17 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                             **{**args, "submission_key": uuid4().hex}
                         )
 
+                    service.is_active = False
+                    await session.flush()
+                    with self.assertRaisesRegex(ValueError, "service is no longer available"):
+                        await order_service.create_order(
+                            **{
+                                **args,
+                                "submission_key": uuid4().hex,
+                                "expected_price": Decimal("8"),
+                            }
+                        )
+
                     invoice_service = InvoiceService(session)
                     first_invoice = await invoice_service.create_invoice(first)
                     second_invoice = await invoice_service.create_invoice(first)
