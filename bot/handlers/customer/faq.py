@@ -1,6 +1,7 @@
 """FAQ system."""
 
 from aiogram import Router, F
+from html import escape
 from aiogram.types import CallbackQuery
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
