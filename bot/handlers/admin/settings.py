@@ -1,10 +1,10 @@
 """Bot settings, package editor, FAQ & document management."""
 
 from aiogram import Router, F
-from aiogram.types import CallbackQuery, Message, InlineKeyboardButton
+from aiogram.types import CallbackQuery, Message, InlineKeyboardButton, BufferedInputFile
 from aiogram.fsm.context import FSMContext
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from sqlalchemy import select, func as sqlfunc
+from sqlalchemy import select, func as sqlfunc, or_
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from decimal import Decimal, InvalidOperation
@@ -14,12 +14,18 @@ from bot.db.models import Package, FAQ, Document, Service, User, Order, Invoice
 from bot.keyboards.admin import admin_main_kb, packages_admin_kb, package_edit_kb
 from bot.middlewares.auth import AdminOnlyMiddleware
 from bot.services.settings_service import SettingsService
+from bot.services.invoice_service import InvoiceService
 from bot.services.validation import is_valid_solana_address, is_valid_telegram_username
 from bot.states import AdminStates
 
 router = Router(name="admin_settings")
 router.message.middleware(AdminOnlyMiddleware())
 router.callback_query.middleware(AdminOnlyMiddleware())
+
+
+def _escape_like_term(value: str) -> str:
+    """Escape user input for a SQL LIKE pattern using backslash as ESCAPE."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 @router.callback_query(F.data == "admin:settings")
@@ -353,6 +359,9 @@ async def edit_pkg_dur_prompt(callback: CallbackQuery, state: FSMContext) -> Non
 async def save_pkg_dur(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
     text = (message.text or "").strip()
+    if len(text) > 100:
+        await message.answer("Duration/quantity label must be 100 characters or fewer.")
+        return
     result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
     if not pkg:
@@ -398,8 +407,8 @@ async def add_pkg_choose_service(callback: CallbackQuery, state: FSMContext) -> 
 @router.message(AdminStates.add_pkg_name)
 async def add_pkg_name(message: Message, state: FSMContext) -> None:
     name = (message.text or "").strip()
-    if len(name) < 2 or len(name) > 200:
-        await message.answer("Name must be 2–200 characters.")
+    if len(name) < 2 or len(name) > 200 or len(escape(name)) > 500:
+        await message.answer("Name must be 2–200 characters and safe to display.")
         return
     code = name.lower().replace(" ", "_")[:40]
     await state.update_data(add_pkg_name=name, add_pkg_code=code)
@@ -437,6 +446,9 @@ async def add_pkg_inclusions(message: Message, state: FSMContext) -> None:
 async def add_pkg_finish(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
     dur = (message.text or "").strip()
+    if dur != "-" and len(dur) > 100:
+        await message.answer("Duration/quantity label must be 100 characters or fewer.")
+        return
     if dur == "-":
         dur = None
     service_id = data.get("add_service_id")
@@ -672,6 +684,7 @@ async def customers_list(callback: CallbackQuery, session: AsyncSession) -> None
                 callback_data=f"admin_customer:{user.id}",
             )
         )
+    builder.row(InlineKeyboardButton(text="Search Customer", callback_data="admin:search_customer"))
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
         "\n".join(lines) if users else "<b>Customer Records</b>\n\nNo customers yet.",
@@ -679,6 +692,71 @@ async def customers_list(callback: CallbackQuery, session: AsyncSession) -> None
         parse_mode="HTML",
     )
     await callback.answer()
+
+
+
+
+@router.callback_query(F.data == "admin:search_customer")
+async def customer_search_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await state.set_state(AdminStates.searching_customer)
+    await callback.message.edit_text(
+        "Send a customer's Telegram ID, @username, or part of their display name:"
+    )
+    await callback.answer()
+
+
+@router.message(AdminStates.searching_customer)
+async def customer_search(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    term = (message.text or "").strip().lstrip("@")
+    if len(term) < 2 or len(term) > 64:
+        await message.answer("Enter at least 2 and no more than 64 characters.")
+        return
+
+    query = select(User)
+    if term.isdigit():
+        users = []
+        if len(term) <= 19 and int(term) <= 9_223_372_036_854_775_807:
+            result = await session.execute(
+                query.where(User.telegram_id == int(term)).limit(10)
+            )
+            users = list(result.scalars().all())
+    else:
+        escaped_term = _escape_like_term(term)
+        result = await session.execute(
+            query.where(
+                or_(
+                    User.username.ilike(escaped_term, escape="\\"),
+                    User.first_name.ilike(f"%{escaped_term}%", escape="\\"),
+                    User.last_name.ilike(f"%{escaped_term}%", escape="\\"),
+                )
+            ).order_by(User.created_at.desc()).limit(10)
+        )
+        users = list(result.scalars().all())
+    await state.clear()
+
+    if not users:
+        await message.answer("No matching customers found.", reply_markup=admin_main_kb())
+        return
+
+    builder = InlineKeyboardBuilder()
+    lines = ["<b>Customer Search Results</b>", ""]
+    for user in users:
+        label = " ".join(part for part in (user.first_name, user.last_name) if part)
+        label = label or (f"@{user.username}" if user.username else str(user.telegram_id))
+        lines.append(f"• {escape(label[:70])} · <code>{user.telegram_id}</code>")
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{label[:28]} · {user.telegram_id}",
+                callback_data=f"admin_customer:{user.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="« Customers", callback_data="admin:customers"))
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=builder.as_markup(),
+        parse_mode="HTML",
+    )
 
 
 @router.callback_query(F.data.startswith("admin_customer:"))
@@ -746,7 +824,7 @@ async def invoices_list(callback: CallbackQuery, session: AsyncSession) -> None:
         builder.row(
             InlineKeyboardButton(
                 text=f"{invoice.reference} · {invoice.amount_sol:g} SOL",
-                callback_data=f"admin_invoice:{invoice.id}",
+                callback_data=f"admin_invoice_record:{invoice.id}",
             )
         )
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
@@ -758,7 +836,7 @@ async def invoices_list(callback: CallbackQuery, session: AsyncSession) -> None:
     await callback.answer()
 
 
-@router.callback_query(F.data.startswith("admin_invoice:"))
+@router.callback_query(F.data.startswith("admin_invoice_record:"))
 async def invoice_detail(callback: CallbackQuery, session: AsyncSession) -> None:
     record_id = int(callback.data.split(":")[1])
     invoice = await session.scalar(
@@ -792,6 +870,14 @@ async def invoice_detail(callback: CallbackQuery, session: AsyncSession) -> None
     builder.row(InlineKeyboardButton(text="Open Order", callback_data=f"admin_order:{order.id}"))
     builder.row(InlineKeyboardButton(text="« Invoices", callback_data="admin:invoices"))
     await callback.message.edit_text(text, reply_markup=builder.as_markup(), parse_mode="HTML")
+    try:
+        pdf_bytes = InvoiceService(session).generate_pdf(order, invoice)
+        await callback.message.answer_document(
+            BufferedInputFile(pdf_bytes, filename=f"{invoice.reference}.pdf"),
+            caption=f"Invoice {invoice.reference}",
+        )
+    except Exception:
+        await callback.message.answer("Invoice details are available above. PDF generation is temporarily unavailable.")
     await callback.answer()
 
 

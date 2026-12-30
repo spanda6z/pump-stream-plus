@@ -23,6 +23,8 @@ class PumpFunUrlValidationTests(unittest.TestCase):
 
     def test_rejects_malformed_and_oversized_values(self):
         self.assertFalse(is_valid_pump_fun_url("not a url"))
+        self.assertFalse(is_valid_pump_fun_url(" https://pump.fun/coin/abc123"))
+        self.assertFalse(is_valid_pump_fun_url("https://pump.fun/coin/abc123 "))
         self.assertFalse(is_valid_pump_fun_url("https://pump.fun:bad/coin/abc123"))
         self.assertFalse(is_valid_pump_fun_url("https://pump.fun/" + "a" * 600))
 

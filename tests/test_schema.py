@@ -62,6 +62,11 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                 enum_values = {row[0] for row in enum_result.fetchall()}
                 self.assertIn("order_recorded", enum_values)
                 self.assertIn("ready_for_admin_handling", enum_values)
+                legacy_order_states = await connection.scalar(text(
+                    "SELECT COUNT(*) FROM orders WHERE status::text IN "
+                    "('awaiting_payment', 'payment_under_review', 'payment_confirmed')"
+                ))
+                self.assertEqual(legacy_order_states, 0)
         finally:
             await engine.dispose()
 
@@ -121,6 +126,17 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                     with self.assertRaisesRegex(ValueError, "price has changed"):
                         await order_service.create_order(
                             **{**args, "submission_key": uuid4().hex}
+                        )
+
+                    service.is_active = False
+                    await session.flush()
+                    with self.assertRaisesRegex(ValueError, "service is no longer available"):
+                        await order_service.create_order(
+                            **{
+                                **args,
+                                "submission_key": uuid4().hex,
+                                "expected_price": Decimal("8"),
+                            }
                         )
 
                     invoice_service = InvoiceService(session)
