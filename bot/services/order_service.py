@@ -1,6 +1,6 @@
 """Order creation, reference generation, and status management."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 from uuid import uuid4
 
@@ -176,6 +176,8 @@ class OrderService:
         note: Optional[str] = None,
     ) -> None:
         prev = order.status.value
+        if order.status == new_status:
+            return
         order.status = new_status
         self.session.add(
             OrderStatusHistory(
@@ -196,11 +198,16 @@ class OrderService:
         note: Optional[str] = None,
     ) -> None:
         prev = order.payment_status.value
+        if order.payment_status == new_status:
+            return
         order.payment_status = new_status
         if order.invoice:
             order.invoice.status = new_status
-            if new_status == PaymentStatus.PAYMENT_CONFIRMED:
-                order.invoice.paid_at = datetime.utcnow()
+            order.invoice.paid_at = (
+                datetime.now(timezone.utc)
+                if new_status == PaymentStatus.PAYMENT_CONFIRMED
+                else None
+            )
         self.session.add(
             PaymentStatusHistory(
                 order_id=order.id,
