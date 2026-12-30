@@ -1,7 +1,8 @@
 """Customer order history."""
 
-from aiogram import Router, F
 from html import escape
+
+from aiogram import Router, F
 from aiogram.types import CallbackQuery
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,20 +41,19 @@ async def view_my_order(callback: CallbackQuery, session: AsyncSession) -> None:
         await callback.answer("Order not found.", show_alert=True)
         return
 
-    service_name = order.service_name_snapshot or "—"
     text = (
-        f"<b>Order {order.reference}</b>\n\n"
-        f"<b>Service:</b> {service_name}\n"
-        f"<b>Package:</b> {order.package_name_snapshot or '—'}\n"
-        f"<b>Project:</b> {order.project_name}\n"
-        f"<b>Ticker:</b> ${order.token_ticker}\n"
+        f"<b>Order {escape(order.reference)}</b>\n\n"
+        f"<b>Service:</b> {escape(order.service_name_snapshot or '—')}\n"
+        f"<b>Package:</b> {escape(order.package_name_snapshot or '—')}\n"
+        f"<b>Project:</b> {escape(order.project_name)}\n"
+        f"<b>Ticker:</b> ${escape(order.token_ticker)}\n"
         f"<b>Total:</b> {order.total_sol:g} SOL\n\n"
-        f"<b>Order Status:</b> {order.status.value.replace('_', ' ').title()}\n"
-        f"<b>Payment Status:</b> {order.payment_status.value.replace('_', ' ').title()}\n"
+        f"<b>Order Status:</b> {escape(order.status.value.replace('_', ' ').title())}\n"
+        f"<b>Payment Status:</b> {escape(order.payment_status.value.replace('_', ' ').title())}\n"
         f"<b>Created:</b> {order.created_at.strftime('%Y-%m-%d %H:%M UTC') if order.created_at else '—'}"
     )
     if order.invoice:
-        text += f"\n<b>Invoice:</b> {order.invoice.reference}"
+        text += f"\n<b>Invoice:</b> {escape(order.invoice.reference)}"
 
     await callback.message.edit_text(
         text,
