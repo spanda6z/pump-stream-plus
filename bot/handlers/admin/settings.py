@@ -439,6 +439,7 @@ async def manage_documents(callback: CallbackQuery, session: AsyncSession) -> No
         builder.row(
             InlineKeyboardButton(text=f"{pub} {d.title[:32]}", callback_data=f"doc_toggle:{d.id}"),
             InlineKeyboardButton(text="Edit", callback_data=f"doc_edit:{d.id}"),
+            InlineKeyboardButton(text="Replace", callback_data=f"doc_replace:{d.id}"),
         )
     builder.row(InlineKeyboardButton(text="+ Upload Document", callback_data="admin:upload_doc"))
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
@@ -459,13 +460,49 @@ async def upload_doc_start(callback: CallbackQuery, state: FSMContext) -> None:
     await callback.answer()
 
 
+@router.callback_query(F.data.startswith("doc_replace:"))
+async def replace_document_start(callback: CallbackQuery, state: FSMContext) -> None:
+    doc_id = int(callback.data.split(":")[1])
+    await state.clear()
+    await state.update_data(replace_document_id=doc_id)
+    await state.set_state(AdminStates.uploading_document)
+    await callback.message.edit_text(
+        "Send the replacement PDF. The existing document's publish status will be preserved."
+    )
+    await callback.answer()
+
+
 @router.message(AdminStates.uploading_document)
 async def save_uploaded_doc(message: Message, session: AsyncSession, state: FSMContext) -> None:
     doc = message.document
     if not doc:
-        await message.answer("Please send a document (PDF preferred).")
+        await message.answer("Please send a PDF document.")
         return
+    if doc.mime_type != "application/pdf" and not (doc.file_name or "").lower().endswith(".pdf"):
+        await message.answer("Only PDF documents are accepted.")
+        return
+
+    data = await state.get_data()
     title = (message.caption or doc.file_name or "Document").strip()[:200]
+    replace_id = data.get("replace_document_id")
+    if replace_id:
+        existing = await session.get(Document, replace_id)
+        if existing is None:
+            await state.clear()
+            await message.answer("Document not found.")
+            return
+        existing.file_id = doc.file_id
+        existing.local_path = None
+        if message.caption:
+            existing.title = title
+        await session.commit()
+        await state.clear()
+        await message.answer(
+            f"PDF for <b>{escape(existing.title)}</b> replaced. Its publish status was preserved.",
+            parse_mode="HTML",
+        )
+        return
+
     max_order = await session.scalar(select(sqlfunc.max(Document.sort_order))) or 0
     session.add(Document(title=title, file_id=doc.file_id, is_published=True, sort_order=max_order + 1))
     await session.commit()
@@ -474,7 +511,6 @@ async def save_uploaded_doc(message: Message, session: AsyncSession, state: FSMC
         f"Document <b>{escape(title)}</b> uploaded and published.\nCustomers can download it from the Document Centre.",
         parse_mode="HTML",
     )
-
 
 @router.callback_query(F.data.startswith("doc_toggle:"))
 async def toggle_doc(callback: CallbackQuery, session: AsyncSession) -> None:
