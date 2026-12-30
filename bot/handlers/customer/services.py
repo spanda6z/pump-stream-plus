@@ -31,9 +31,9 @@ async def service_catalogue(callback: CallbackQuery, session: AsyncSession) -> N
             continue
         lines.extend([f"<b>{escape(service.name)}</b>"])
         if service.description:
-            lines.append(escape(service.description[:180]))
+            lines.append(escape(service.description[:50]))
         for package in packages:
-            details = (package.duration_or_qty or package.inclusions or "")[:100]
+            details = (package.duration_or_qty or package.inclusions or "")[:50]
             lines.append(
                 f"• {escape(package.name)} — <b>{package.price_sol:g} SOL</b>"
                 + (f" · {escape(details)}" if details else "")
