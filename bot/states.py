@@ -50,3 +50,7 @@ class AdminStates(StatesGroup):
     updating_status = State()
     updating_payment = State()
     adding_order_note = State()
+
+    # Announcements
+    adding_announcement_title = State()
+    adding_announcement_body = State()
