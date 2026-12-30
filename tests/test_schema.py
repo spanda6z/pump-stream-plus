@@ -103,6 +103,7 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                         "contact_username": "ci_test",
                         "extra_data": None,
                         "submission_key": uuid4().hex,
+                        "expected_price": Decimal("2.5"),
                     }
                     first, first_created = await order_service.create_order(**args)
                     second, second_created = await order_service.create_order(**args)
