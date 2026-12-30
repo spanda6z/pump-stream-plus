@@ -7,11 +7,13 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select, func as sqlfunc
 from sqlalchemy.ext.asyncio import AsyncSession
 from decimal import Decimal, InvalidOperation
+from html import escape
 
 from bot.db.models import Package, FAQ, Document, Service
 from bot.keyboards.admin import admin_main_kb, packages_admin_kb, package_edit_kb
 from bot.middlewares.auth import AdminOnlyMiddleware
 from bot.services.settings_service import SettingsService
+from bot.services.validation import is_valid_solana_address, is_valid_telegram_username
 from bot.states import AdminStates
 
 router = Router(name="admin_settings")
@@ -26,8 +28,8 @@ async def settings_menu(callback: CallbackQuery, session: AsyncSession) -> None:
     support = await svc.get_support_username()
     text = (
         "<b>Bot Settings</b>\n\n"
-        f"Support username: @{support}\n"
-        f"Payment wallet:\n<code>{wallet or 'NOT SET'}</code>\n\n"
+        f"Support username: @{escape(support)}\n"
+        f"Payment wallet:\n<code>{escape(wallet or 'NOT SET')}</code>\n\n"
         "Use the buttons below to update."
     )
     builder = InlineKeyboardBuilder()
@@ -48,14 +50,14 @@ async def set_wallet_prompt(callback: CallbackQuery, state: FSMContext) -> None:
 @router.message(AdminStates.setting_wallet)
 async def set_wallet(message: Message, session: AsyncSession, state: FSMContext) -> None:
     wallet = (message.text or "").strip()
-    if len(wallet) < 32 or len(wallet) > 64:
-        await message.answer("Invalid wallet address length. Try again or /admin to cancel.")
+    if not is_valid_solana_address(wallet):
+        await message.answer("Invalid Solana wallet address. Enter a valid base58 public key.")
         return
     svc = SettingsService(session)
     await svc.set("payment_wallet", wallet)
     await session.commit()
     await state.clear()
-    await message.answer(f"Payment wallet updated.\n<code>{wallet}</code>", parse_mode="HTML")
+    await message.answer(f"Payment wallet updated.\n<code>{escape(wallet)}</code>", parse_mode="HTML")
 
 
 @router.callback_query(F.data == "admin:set_support")
@@ -68,14 +70,14 @@ async def set_support_prompt(callback: CallbackQuery, state: FSMContext) -> None
 @router.message(AdminStates.setting_support)
 async def set_support(message: Message, session: AsyncSession, state: FSMContext) -> None:
     username = (message.text or "").strip().lstrip("@")
-    if len(username) < 3:
-        await message.answer("Username too short.")
+    if not is_valid_telegram_username(username):
+        await message.answer("Enter a valid Telegram username (5–32 letters, numbers, or underscores).")
         return
     svc = SettingsService(session)
     await svc.set("support_username", username)
     await session.commit()
     await state.clear()
-    await message.answer(f"Support username set to @{username}")
+    await message.answer(f"Support username set to @{escape(username)}")
 
 
 # ── Packages ──────────────────────────────────────────────────
