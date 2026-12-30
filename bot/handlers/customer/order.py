@@ -326,8 +326,8 @@ async def confirm_order(
     admin_text = (
         f"<b>New Order</b>\n"
         f"Ref: <code>{order.reference}</code>\n"
-        f"Service: {package.service.name if package.service else '—'}\n"
-        f"Package: {package.name} · {order.total_sol:g} SOL\n"
+        f"Service: {order.service_name_snapshot or '—'}\n"
+        f"Package: {order.package_name_snapshot or '—'} · {order.total_sol:g} SOL\n"
         f"Project: {order.project_name} (${order.token_ticker})\n"
         f"Customer: @{order.contact_username or callback.from_user.username} ({callback.from_user.id})"
     )
