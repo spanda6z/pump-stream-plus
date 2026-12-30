@@ -14,17 +14,17 @@ router = Router(name="start")
 
 WELCOME = (
     "🚀 <b>WELCOME TO PUMP STREAM</b>\n\n"
-    "Your Professional Promotional Platform for the "
-    "<b>Pump.fun</b> Ecosystem.\n\n"
-    "We provide promotional services designed to help projects "
-    "gain visibility and exposure through:\n\n"
-    "🎬 <b>Takes Video Promotion</b> — Animated videos and promotional posts.\n"
-    "📢 <b>Pump.fun Callouts</b> — Dedicated token promotion packages.\n"
-    "🔴 <b>Pump.fun Livestream</b> — Flexible livestream promotional packages.\n\n"
-    "━━━━━━━━━━━━━━━━━━━━\n"
-    "<b>PROMOTION. VISIBILITY. EXPOSURE.</b>\n"
-    "━━━━━━━━━━━━━━━━━━━━\n\n"
-    "Choose an option below to get started:"
+    "Your promotional media platform for the <b>Pump.fun</b> ecosystem.\n\n"
+    "Explore our services and choose a package for your project:\n\n"
+    "🎬 <b>Takes Video Promotion</b>\n"
+    "Animated video content with scheduled promotional posts.\n\n"
+    "📢 <b>Pump.fun Callouts</b>\n"
+    "Choose from callout packages with different quantities.\n\n"
+    "🔴 <b>Pump.fun Livestream</b>\n"
+    "Select a livestream package by duration.\n\n"
+    "<b>PROMOTION. VISIBILITY. EXPOSURE.</b>\n\n"
+    "Browse services, review package details, place an order, "
+    "and follow your order updates directly in Telegram."
 )
 
 
