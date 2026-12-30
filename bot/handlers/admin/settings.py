@@ -4,7 +4,7 @@ from aiogram import Router, F
 from aiogram.types import CallbackQuery, Message, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 from aiogram.utils.keyboard import InlineKeyboardBuilder
-from sqlalchemy import select, func as sqlfunc
+from sqlalchemy import select, func as sqlfunc, or_
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from decimal import Decimal, InvalidOperation
@@ -678,6 +678,7 @@ async def customers_list(callback: CallbackQuery, session: AsyncSession) -> None
                 callback_data=f"admin_customer:{user.id}",
             )
         )
+    builder.row(InlineKeyboardButton(text="Search Customer", callback_data="admin:search_customer"))
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
         "\n".join(lines) if users else "<b>Customer Records</b>\n\nNo customers yet.",
@@ -685,6 +686,64 @@ async def customers_list(callback: CallbackQuery, session: AsyncSession) -> None
         parse_mode="HTML",
     )
     await callback.answer()
+
+
+
+
+@router.callback_query(F.data == "admin:search_customer")
+async def customer_search_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await state.set_state(AdminStates.searching_customer)
+    await callback.message.edit_text(
+        "Send a customer's Telegram ID, @username, or part of their display name:"
+    )
+    await callback.answer()
+
+
+@router.message(AdminStates.searching_customer)
+async def customer_search(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    term = (message.text or "").strip().lstrip("@")
+    if len(term) < 2 or len(term) > 64:
+        await message.answer("Enter at least 2 and no more than 64 characters.")
+        return
+
+    query = select(User)
+    if term.isdigit():
+        query = query.where(User.telegram_id == int(term))
+    else:
+        query = query.where(
+            or_(
+                User.username.ilike(term),
+                User.first_name.ilike(f"%{term}%"),
+                User.last_name.ilike(f"%{term}%"),
+            )
+        )
+    result = await session.execute(query.order_by(User.created_at.desc()).limit(10))
+    users = list(result.scalars().all())
+    await state.clear()
+
+    if not users:
+        await message.answer("No matching customers found.", reply_markup=admin_main_kb())
+        return
+
+    builder = InlineKeyboardBuilder()
+    lines = ["<b>Customer Search Results</b>", ""]
+    for user in users:
+        label = " ".join(part for part in (user.first_name, user.last_name) if part)
+        label = label or (f"@{user.username}" if user.username else str(user.telegram_id))
+        lines.append(f"• {escape(label[:70])} · <code>{user.telegram_id}</code>")
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{label[:28]} · {user.telegram_id}",
+                callback_data=f"admin_customer:{user.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="« Customers", callback_data="admin:customers"))
+    await message.answer(
+        "\n".join(lines),
+        reply_markup=builder.as_markup(),
+        parse_mode="HTML",
+    )
 
 
 @router.callback_query(F.data.startswith("admin_customer:"))
