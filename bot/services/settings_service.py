@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.config import get_settings
 from bot.db.models import BotSetting
+from bot.services.validation import is_valid_solana_address, is_valid_telegram_username
 
 
 class SettingsService:
@@ -41,10 +42,12 @@ class SettingsService:
         await self.session.flush()
 
     async def get_support_username(self) -> str:
-        return (await self.get("support_username")) or "PumpStreamSupport"
+        username = (await self.get("support_username")) or self._defaults.support_username
+        return username if is_valid_telegram_username(username) else "PumpStreamSupport"
 
     async def get_payment_wallet(self) -> str:
-        return (await self.get("payment_wallet")) or ""
+        wallet = (await self.get("payment_wallet")) or self._defaults.payment_wallet
+        return wallet if is_valid_solana_address(wallet) else ""
 
     async def get_invoice_prefix(self) -> str:
         return (await self.get("invoice_prefix")) or "PS"
