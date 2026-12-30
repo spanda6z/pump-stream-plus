@@ -249,5 +249,8 @@ async def seed_initial_data(session: AsyncSession) -> None:
         exists = await session.scalar(select(FAQ).where(FAQ.question == f["question"]))
         if not exists:
             session.add(FAQ(question=f["question"], answer=f["answer"], is_published=True, sort_order=f["sort_order"]))
+        elif f["question"] == "How is my payment confirmed?":
+            # Correct outdated payment instructions on existing installations too.
+            exists.answer = f["answer"]
 
     await session.commit()
