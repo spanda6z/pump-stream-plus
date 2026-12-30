@@ -27,9 +27,9 @@ async def show_announcements(callback: CallbackQuery, session: AsyncSession) -> 
     items = list(result.scalars().all())
     builder = InlineKeyboardBuilder()
     lines = ["<b>Manage Announcements</b>", ""]
-    for item in items[:30]:
+    for item in items[:10]:
         state = "PUBLISHED" if item.is_published else "DRAFT"
-        lines.append(f"• {escape(item.title)} — {state}")
+        lines.append(f"• {escape(item.title[:70])} — {state}")
         builder.row(
             InlineKeyboardButton(
                 text=f"{'✓' if item.is_published else '○'} {item.title[:42]}",
@@ -79,8 +79,8 @@ async def add_announcement_start(callback: CallbackQuery, state: FSMContext) -> 
 @router.message(AdminStates.adding_announcement_title)
 async def add_announcement_title(message: Message, state: FSMContext) -> None:
     title = (message.text or "").strip()
-    if len(title) < 3 or len(title) > 255:
-        await message.answer("Title must be between 3 and 255 characters.")
+    if len(title) < 3 or len(title) > 255 or len(escape(title)) > 800:
+        await message.answer("Title must be 3–255 characters and safe to display in Telegram.")
         return
     await state.update_data(announcement_title=title)
     await state.set_state(AdminStates.adding_announcement_body)
