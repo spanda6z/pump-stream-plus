@@ -1,6 +1,7 @@
 """Customer order flow: service → package → details → review → confirm."""
 
 from decimal import Decimal
+from urllib.parse import urlsplit
 from typing import Optional
 
 from aiogram import Router, F, Bot
@@ -140,10 +141,14 @@ async def enter_ticker(message: Message, state: FSMContext) -> None:
 @router.message(OrderStates.entering_pump_url)
 async def enter_pump_url(message: Message, state: FSMContext) -> None:
     url = (message.text or "").strip()
-    if not url.startswith("http") or "pump.fun" not in url.lower():
-        await message.answer(
-            "Please provide a valid Pump.fun URL (must contain pump.fun)."
-        )
+    parsed = urlsplit(url)
+    hostname = (parsed.hostname or "").lower()
+    if (
+        parsed.scheme != "https"
+        or not (hostname == "pump.fun" or hostname.endswith(".pump.fun"))
+        or not parsed.netloc
+    ):
+        await message.answer("Please provide a valid HTTPS Pump.fun URL.")
         return
     if len(url) > 500:
         await message.answer("URL is too long.")
@@ -281,16 +286,25 @@ async def confirm_order(
         await state.clear()
         return
 
-    order = await order_svc.create_order(
-        user=user,
-        package=package,
-        project_name=data["project_name"],
-        token_ticker=data["token_ticker"],
-        pump_fun_url=data["pump_fun_url"],
-        contact_username=data.get("contact_username"),
-        extra_data=data.get("extra_data"),
-        total_sol=Decimal(data["price_sol"]),
-    )
+    try:
+        order = await order_svc.create_order(
+            user=user,
+            package=package,
+            project_name=data["project_name"],
+            token_ticker=data["token_ticker"],
+            pump_fun_url=data["pump_fun_url"],
+            contact_username=data.get("contact_username"),
+            extra_data=data.get("extra_data"),
+            total_sol=Decimal(data["price_sol"]),
+        )
+    except ValueError:
+        await session.rollback()
+        await state.clear()
+        await callback.answer(
+            "This package is no longer available. Please start a new order.",
+            show_alert=True,
+        )
+        return
     invoice = await inv_svc.create_invoice(order)
     await session.commit()
 
