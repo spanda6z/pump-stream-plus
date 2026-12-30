@@ -317,7 +317,7 @@ async def confirm_order(
         f"Your invoice is below. Payment confirmation is handled manually by the Pump Stream team.",
         parse_mode="HTML",
     )
-    await callback.message.answer(inv_text, parse_mode="Markdown")
+    await callback.message.answer(inv_text, parse_mode="HTML")
 
     try:
         pdf_bytes = inv_svc.generate_pdf(order, invoice)
