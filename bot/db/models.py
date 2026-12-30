@@ -100,6 +100,14 @@ class Order(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     package_id: Mapped[int] = mapped_column(ForeignKey("packages.id"), nullable=False)
 
+    # Immutable catalogue snapshot captured when the order is created.
+    service_code_snapshot: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    service_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    package_code_snapshot: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    package_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    package_inclusions_snapshot: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    package_duration_snapshot: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+
     project_name: Mapped[str] = mapped_column(String(255), nullable=False)
     token_ticker: Mapped[str] = mapped_column(String(50), nullable=False)
     pump_fun_url: Mapped[str] = mapped_column(String(512), nullable=False)
