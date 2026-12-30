@@ -211,24 +211,23 @@ async def enter_extra(message: Message, state: FSMContext) -> None:
 async def show_review(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     text = (
-        "<b>PUMP STREAM — ORDER SUMMARY</b>\n\n"
-        f"<b>Service:</b> {data.get('service_name')}\n"
-        f"<b>Package:</b> {data.get('package_name')}\n"
-        f"<b>Details:</b> {data.get('duration_or_qty') or '—'}\n"
-        f"<b>Inclusions:</b> {data.get('inclusions') or '—'}\n\n"
-        f"<b>Project:</b> {data.get('project_name')}\n"
-        f"<b>Ticker:</b> ${data.get('token_ticker')}\n"
-        f"<b>Pump.fun:</b> {data.get('pump_fun_url')}\n"
-        f"<b>Contact:</b> @{data.get('contact_username')}\n"
+        "<b>PUMP STREAM — ORDER SUMMARY</b>\\n\\n"
+        f"<b>Service:</b> {escape(str(data.get('service_name') or '—'))}\\n"
+        f"<b>Package:</b> {escape(str(data.get('package_name') or '—'))}\\n"
+        f"<b>Details:</b> {escape(str(data.get('duration_or_qty') or '—'))}\\n"
+        f"<b>Inclusions:</b> {escape(str(data.get('inclusions') or '—'))}\\n\\n"
+        f"<b>Project:</b> {escape(str(data.get('project_name') or '—'))}\\n"
+        f"<b>Ticker:</b> ${escape(str(data.get('token_ticker') or '—'))}\\n"
+        f"<b>Pump.fun:</b> {escape(str(data.get('pump_fun_url') or '—'))}\\n"
+        f"<b>Contact:</b> @{escape(str(data.get('contact_username') or '—'))}\\n"
     )
     if data.get("extra_data"):
-        text += f"\n<b>Additional notes:</b>\n{data.get('extra_data')}\n"
-    text += f"\n<b>Total:</b> {data.get('price_sol')} SOL\n\n"
+        text += f"\\n<b>Additional notes:</b>\\n{escape(str(data.get('extra_data')))}\\n"
+    text += f"\\n<b>Total:</b> {escape(str(data.get('price_sol') or '—'))} SOL\\n\\n"
     text += "Please review carefully before confirming."
 
     await state.set_state(OrderStates.reviewing_order)
     await message.answer(text, reply_markup=order_review_kb(), parse_mode="HTML")
-
 
 @router.callback_query(OrderStates.reviewing_order, F.data == "order:edit")
 async def edit_order(callback: CallbackQuery, state: FSMContext) -> None:
