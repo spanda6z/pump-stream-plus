@@ -195,8 +195,8 @@ async def enter_contact(message: Message, state: FSMContext) -> None:
 @router.message(OrderStates.entering_extra)
 async def enter_extra(message: Message, state: FSMContext) -> None:
     extra = (message.text or "").strip()
-    if len(extra) > 2000:
-        await message.answer("Please keep additional instructions under 2000 characters.")
+    if len(extra) > 2000 or len(escape(extra)) > 1200:
+        await message.answer("Please keep additional instructions under 2,000 characters and within the message display limit.")
         return
     await state.update_data(extra_data=extra or None)
     await show_review(message, state)
