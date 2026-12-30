@@ -25,6 +25,7 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("orders", tables)
                 self.assertIn("invoices", tables)
                 self.assertIn("announcements", tables)
+                self.assertIn("banners", tables)
 
                 columns = await connection.run_sync(
                     lambda sync_connection: {
