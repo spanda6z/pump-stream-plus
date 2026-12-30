@@ -1,6 +1,7 @@
 """Invoice generation (message + optional PDF)."""
 
 from decimal import Decimal
+from html import escape
 from io import BytesIO
 from typing import Optional
 
@@ -69,13 +70,13 @@ class InvoiceService:
             f"Order:    {order.reference}",
             f"Date:     {invoice.issued_at.strftime('%Y-%m-%d %H:%M UTC') if invoice.issued_at else '—'}",
             "",
-            f"Customer: @{order.contact_username or order.user.username or order.user.telegram_id}",
-            f"Project:  {order.project_name}",
-            f"Ticker:   ${order.token_ticker}",
+            f"Customer: @{escape(str(order.contact_username or order.user.username or order.user.telegram_id))}",
+            f"Project:  {escape(order.project_name)}",
+            f"Ticker:   ${escape(order.token_ticker)}",
             "",
-            f"Service:  {service_name}",
-            f"Package:  {package_name}",
-            f"Includes: {inclusions}",
+            f"Service:  {escape(service_name)}",
+            f"Package:  {escape(package_name)}",
+            f"Includes: {escape(inclusions)}",
             "",
             f"Amount Due:  {order.total_sol:g} SOL",
             "",
@@ -83,7 +84,7 @@ class InvoiceService:
             "Send the exact amount to the wallet below.",
             "After payment, contact Admin Support with your order reference if you need assistance.",
             "",
-            f"Wallet: `{wallet}`",
+            f"Wallet: <code>{escape(wallet)}</code>",
             "",
             f"Status: {invoice.status.value.replace('_', ' ').title()}",
             "",
