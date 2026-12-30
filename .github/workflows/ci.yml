@@ -30,6 +30,7 @@ jobs:
       BOT_TOKEN: "ci-test-token"
       DATABASE_URL: "postgresql+asyncpg://postgres:postgres@localhost:5432/pump_stream"
       ADMIN_IDS: ""
+      RUN_DB_TESTS: "1"
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
