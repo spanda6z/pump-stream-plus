@@ -2,7 +2,6 @@
 
 from decimal import Decimal
 from html import escape
-from urllib.parse import urlsplit
 from typing import Optional
 
 from aiogram import Router, F, Bot
@@ -24,6 +23,7 @@ from bot.keyboards.customer import (
 from bot.services.order_service import OrderService
 from bot.services.invoice_service import InvoiceService
 from bot.services.settings_service import SettingsService
+from bot.services.validation import is_valid_pump_fun_url
 from bot.states import OrderStates
 
 router = Router(name="order")
@@ -142,17 +142,10 @@ async def enter_ticker(message: Message, state: FSMContext) -> None:
 @router.message(OrderStates.entering_pump_url)
 async def enter_pump_url(message: Message, state: FSMContext) -> None:
     url = (message.text or "").strip()
-    parsed = urlsplit(url)
-    hostname = (parsed.hostname or "").lower()
-    if (
-        parsed.scheme != "https"
-        or not (hostname == "pump.fun" or hostname.endswith(".pump.fun"))
-        or not parsed.netloc
-    ):
-        await message.answer("Please provide a valid HTTPS Pump.fun URL.")
-        return
-    if len(url) > 500:
-        await message.answer("URL is too long.")
+    if not is_valid_pump_fun_url(url):
+        await message.answer(
+            "Please provide a valid HTTPS Pump.fun URL (pump.fun or a Pump.fun subdomain)."
+        )
         return
     await state.update_data(pump_fun_url=url)
     await state.set_state(OrderStates.entering_contact)
