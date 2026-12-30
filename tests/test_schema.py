@@ -118,6 +118,10 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                     await session.flush()
                     self.assertEqual(first.total_sol, Decimal("2.5"))
                     self.assertEqual(first.package_inclusions_snapshot, "Original inclusions")
+                    with self.assertRaisesRegex(ValueError, "price has changed"):
+                        await order_service.create_order(
+                            **{**args, "submission_key": uuid4().hex}
+                        )
 
                     invoice_service = InvoiceService(session)
                     first_invoice = await invoice_service.create_invoice(first)
