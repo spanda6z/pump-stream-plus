@@ -63,7 +63,7 @@ def admin_order_actions_kb(order_id: int) -> InlineKeyboardMarkup:
         InlineKeyboardButton(text="Update Payment", callback_data=f"admin_pay:{order_id}"),
     )
     builder.row(InlineKeyboardButton(text="Add Internal Note", callback_data=f"admin_note:{order_id}"))
-    builder.row(InlineKeyboardButton(text="View Invoice", callback_data=f"admin_invoice:{order_id}"))
+    builder.row(InlineKeyboardButton(text="View Invoice", callback_data=f"admin_invoice_order:{order_id}"))
     builder.row(InlineKeyboardButton(text="« Orders", callback_data="admin:orders"))
     return builder.as_markup()
 
