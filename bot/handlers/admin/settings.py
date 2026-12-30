@@ -353,6 +353,9 @@ async def edit_pkg_dur_prompt(callback: CallbackQuery, state: FSMContext) -> Non
 async def save_pkg_dur(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
     text = (message.text or "").strip()
+    if len(text) > 100:
+        await message.answer("Duration/quantity label must be 100 characters or fewer.")
+        return
     result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
     if not pkg:
@@ -398,8 +401,8 @@ async def add_pkg_choose_service(callback: CallbackQuery, state: FSMContext) -> 
 @router.message(AdminStates.add_pkg_name)
 async def add_pkg_name(message: Message, state: FSMContext) -> None:
     name = (message.text or "").strip()
-    if len(name) < 2 or len(name) > 200:
-        await message.answer("Name must be 2–200 characters.")
+    if len(name) < 2 or len(name) > 200 or len(escape(name)) > 500:
+        await message.answer("Name must be 2–200 characters and safe to display.")
         return
     code = name.lower().replace(" ", "_")[:40]
     await state.update_data(add_pkg_name=name, add_pkg_code=code)
@@ -437,6 +440,9 @@ async def add_pkg_inclusions(message: Message, state: FSMContext) -> None:
 async def add_pkg_finish(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
     dur = (message.text or "").strip()
+    if dur != "-" and len(dur) > 100:
+        await message.answer("Duration/quantity label must be 100 characters or fewer.")
+        return
     if dur == "-":
         dur = None
     service_id = data.get("add_service_id")
