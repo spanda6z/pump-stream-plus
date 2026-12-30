@@ -269,11 +269,31 @@ class OrderService:
                 Order.payment_status == PaymentStatus.PAYMENT_CONFIRMED
             )
         ) or 0
+        recorded = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.ORDER_RECORDED)
+        ) or 0
+        awaiting_confirmation = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.AWAITING_CONFIRMATION)
+        ) or 0
+        ready = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.READY_FOR_ADMIN_HANDLING)
+        ) or 0
+        in_progress = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.IN_PROGRESS)
+        ) or 0
+        completed = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.COMPLETED)
+        ) or 0
         cancelled = await self.session.scalar(
             select(func.count(Order.id)).where(Order.status == OrderStatus.CANCELLED)
         ) or 0
         return {
             "total": total,
+            "recorded": recorded,
+            "awaiting_confirmation": awaiting_confirmation,
+            "ready_for_admin_handling": ready,
+            "in_progress": in_progress,
+            "completed": completed,
             "awaiting_payment": awaiting,
             "under_review": under_review,
             "confirmed": confirmed,
