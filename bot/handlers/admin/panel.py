@@ -48,6 +48,13 @@ async def dashboard(callback: CallbackQuery, session: AsyncSession) -> None:
         f"Awaiting payment: <b>{stats['awaiting_payment']}</b>",
         f"Payment under review: <b>{stats['under_review']}</b>",
         f"Confirmed payments: <b>{stats['confirmed']}</b>",
+        "",
+        "<b>Order Handling</b>",
+        f"Order recorded: <b>{stats['recorded']}</b>",
+        f"Awaiting confirmation: <b>{stats['awaiting_confirmation']}</b>",
+        f"Ready for admin handling: <b>{stats['ready_for_admin_handling']}</b>",
+        f"In progress: <b>{stats['in_progress']}</b>",
+        f"Completed: <b>{stats['completed']}</b>",
         f"Cancelled: <b>{stats['cancelled']}</b>",
         "\n<b>Recent orders</b>",
     ]
