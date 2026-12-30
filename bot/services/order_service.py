@@ -75,10 +75,19 @@ class OrderService:
         extra_data: Optional[str],
         total_sol: Decimal,
     ) -> Order:
-        if not package.is_active:
+        # Lock and refresh the catalogue row at confirmation time. The price and
+        # availability must come from the database, not an earlier FSM selection.
+        package_result = await self.session.execute(
+            select(Package)
+            .where(Package.id == package.id)
+            .options(selectinload(Package.service))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        package = package_result.scalar_one_or_none()
+        if package is None or not package.is_active:
             raise ValueError("This package is no longer available.")
 
-        # Use the current database package price, never a stale client/FSM value.
         settings = SettingsService(self.session)
         prefix = await settings.get_invoice_prefix()
         order = Order(
