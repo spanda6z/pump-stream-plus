@@ -39,12 +39,11 @@ async def view_my_order(callback: CallbackQuery, session: AsyncSession) -> None:
         await callback.answer("Order not found.", show_alert=True)
         return
 
-    pkg = order.package
-    service_name = pkg.service.name if pkg and pkg.service else "—"
+    service_name = order.service_name_snapshot or "—"
     text = (
         f"<b>Order {order.reference}</b>\n\n"
         f"<b>Service:</b> {service_name}\n"
-        f"<b>Package:</b> {pkg.name if pkg else '—'}\n"
+        f"<b>Package:</b> {order.package_name_snapshot or '—'}\n"
         f"<b>Project:</b> {order.project_name}\n"
         f"<b>Ticker:</b> ${order.token_ticker}\n"
         f"<b>Total:</b> {order.total_sol:g} SOL\n\n"
