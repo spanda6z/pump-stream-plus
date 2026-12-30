@@ -7,6 +7,7 @@ from uuid import uuid4
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.exc import IntegrityError
 
 from bot.db.models import (
     Order,
@@ -64,7 +65,16 @@ class OrderService:
         pump_fun_url: str,
         contact_username: Optional[str],
         extra_data: Optional[str],
-    ) -> Order:
+        submission_key: str,
+    ) -> tuple[Order, bool]:
+        existing = await self.session.scalar(
+            select(Order).where(Order.submission_key == submission_key)
+        )
+        if existing is not None:
+            if existing.user_id != user.id:
+                raise ValueError("Order submission key does not belong to this customer.")
+            return existing, False
+
         # Lock and refresh the catalogue row at confirmation time. The price and
         # availability must come from the database, not an earlier FSM selection.
         package_result = await self.session.execute(
@@ -83,6 +93,16 @@ class OrderService:
         ):
             raise ValueError("This package is no longer available.")
 
+        # Recheck after the package lock so concurrent duplicate callbacks
+        # serialize before attempting the unique submission key.
+        existing = await self.session.scalar(
+            select(Order).where(Order.submission_key == submission_key)
+        )
+        if existing is not None:
+            if existing.user_id != user.id:
+                raise ValueError("Order submission key does not belong to this customer.")
+            return existing, False
+
         settings = SettingsService(self.session)
         prefix = await settings.get_invoice_prefix()
         order = Order(
@@ -90,6 +110,7 @@ class OrderService:
             reference=f"{prefix}-NEW-{uuid4().hex}",
             user_id=user.id,
             package_id=package.id,
+            submission_key=submission_key,
             service_code_snapshot=package.service.code if package.service else "",
             service_name_snapshot=package.service.name if package.service else "Service",
             package_code_snapshot=package.code,
@@ -105,8 +126,18 @@ class OrderService:
             payment_status=PaymentStatus.AWAITING_PAYMENT,
             total_sol=package.price_sol,
         )
-        self.session.add(order)
-        await self.session.flush()
+        try:
+            async with self.session.begin_nested():
+                self.session.add(order)
+                await self.session.flush()
+        except IntegrityError:
+            existing = await self.session.scalar(
+                select(Order).where(Order.submission_key == submission_key)
+            )
+            if existing is not None and existing.user_id == user.id:
+                return existing, False
+            raise
+
         order.reference = f"{prefix}-{order.id:06d}"
         await self.session.flush()
 
@@ -129,7 +160,7 @@ class OrderService:
             )
         )
         await self.session.flush()
-        return order
+        return order, True
 
     async def get_user_orders(self, telegram_id: int) -> List[Order]:
         result = await self.session.execute(
