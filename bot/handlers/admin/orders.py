@@ -50,8 +50,8 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
     user = order.user
     text = (
         f"<b>Order {order.reference}</b>\n\n"
-        f"Service: {pkg.service.name if pkg and pkg.service else '—'}\n"
-        f"Package: {pkg.name if pkg else '—'} · {order.total_sol:g} SOL\n"
+        f"Service: {order.service_name_snapshot or '—'}\n"
+        f"Package: {order.package_name_snapshot or '—'} · {order.total_sol:g} SOL\n"
         f"Project: {order.project_name} (${order.token_ticker})\n"
         f"URL: {order.pump_fun_url}\n"
         f"Contact: @{order.contact_username or (user.username if user else '—')}\n"
