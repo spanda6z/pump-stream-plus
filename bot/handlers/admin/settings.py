@@ -173,7 +173,7 @@ async def save_pkg_price(message: Message, session: AsyncSession, state: FSMCont
     raw = (message.text or "").strip()
     try:
         price = Decimal(raw)
-        if price <= 0:
+        if not price.is_finite() or price <= 0 or price >= Decimal("1000000000") or max(0, -price.as_tuple().exponent) > 9:
             raise InvalidOperation
     except Exception:
         await message.answer("Invalid price. Send a positive number (e.g. 3 or 5.5).")
@@ -316,15 +316,27 @@ async def add_pkg_finish(message: Message, session: AsyncSession, state: FSMCont
     if dur == "-":
         dur = None
     service_id = data.get("add_service_id")
+    service = await session.scalar(
+        select(Service).where(Service.id == service_id, Service.is_active.is_(True))
+    )
+    if service is None:
+        await state.clear()
+        await message.answer("That service is no longer active. Start package creation again.")
+        return
+
     name = data.get("add_pkg_name")
-    code = data.get("add_pkg_code")
+    base_code = data.get("add_pkg_code") or "package"
     price = Decimal(data.get("add_pkg_price"))
     inclusions = data.get("add_pkg_inclusions")
-    exists = await session.scalar(
-        select(Package).where(Package.service_id == service_id, Package.code == code)
-    )
-    if exists:
-        code = f"{code}_{exists.id + 1}"
+    code = base_code
+    suffix = 2
+    while await session.scalar(
+        select(Package.id).where(Package.service_id == service_id, Package.code == code)
+    ):
+        suffix_text = f"_{suffix}"
+        code = f"{base_code[:50 - len(suffix_text)]}{suffix_text}"
+        suffix += 1
+
     session.add(Package(
         service_id=service_id, code=code, name=name, price_sol=price,
         inclusions=inclusions, duration_or_qty=dur, is_active=True, sort_order=99,
