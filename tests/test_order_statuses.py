@@ -1,6 +1,6 @@
 import unittest
 
-from bot.db.models import OrderStatus, PaymentStatus
+from bot.db.models import Order, OrderStatus, PaymentStatus
 from bot.keyboards.admin import ADMIN_ORDER_STATUSES
 
 
@@ -28,6 +28,11 @@ class OrderLifecycleTests(unittest.TestCase):
                 PaymentStatus.PAYMENT_CONFIRMED,
             },
         )
+
+    def test_order_submission_key_is_unique_and_nullable_for_legacy_rows(self):
+        column = Order.__table__.c.submission_key
+        self.assertTrue(column.unique)
+        self.assertTrue(column.nullable)
 
 
 if __name__ == "__main__":
