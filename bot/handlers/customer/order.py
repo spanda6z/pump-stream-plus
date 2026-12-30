@@ -343,7 +343,7 @@ async def confirm_order(
         f"Service: {order.service_name_snapshot or '—'}\n"
         f"Package: {order.package_name_snapshot or '—'} · {order.total_sol:g} SOL\n"
         f"Project: {order.project_name} (${order.token_ticker})\n"
-        f"Customer: @{order.contact_username or callback.from_user.username} ({callback.from_user.id})"
+        f"Customer: @{escape(str(order.contact_username or callback.from_user.username or \"—\"))} ({callback.from_user.id})"
     )
     for admin_id in settings.admin_id_list:
         try:
