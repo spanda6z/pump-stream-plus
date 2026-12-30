@@ -18,6 +18,7 @@ from .admin import (
     payment_status_kb,
     order_status_kb,
     packages_admin_kb,
+    package_edit_kb,
     confirm_broadcast_kb,
 )
 
@@ -39,5 +40,6 @@ __all__ = [
     "payment_status_kb",
     "order_status_kb",
     "packages_admin_kb",
+    "package_edit_kb",
     "confirm_broadcast_kb",
 ]
