@@ -27,6 +27,8 @@ class AdminStates(StatesGroup):
     edit_pkg_price = State()
     edit_pkg_inclusions = State()
     edit_pkg_duration = State()
+    edit_service_name = State()
+    edit_service_description = State()
 
     # FAQ
     adding_faq_question = State()
