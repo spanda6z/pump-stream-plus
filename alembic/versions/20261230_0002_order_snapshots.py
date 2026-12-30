@@ -39,6 +39,7 @@ def upgrade() -> None:
     inspector = sa.inspect(bind)
     existing = {column["name"] for column in inspector.get_columns("orders")}
     additions = [
+        sa.Column("submission_key", sa.String(length=64), nullable=True),
         sa.Column("service_code_snapshot", sa.String(length=50), nullable=True),
         sa.Column("service_name_snapshot", sa.String(length=255), nullable=True),
         sa.Column("package_code_snapshot", sa.String(length=50), nullable=True),
@@ -49,6 +50,15 @@ def upgrade() -> None:
     for column in additions:
         if column.name not in existing:
             op.add_column("orders", column)
+
+    indexes = {index["name"] for index in sa.inspect(bind).get_indexes("orders")}
+    if "ix_orders_submission_key" not in indexes:
+        op.create_index(
+            "ix_orders_submission_key",
+            "orders",
+            ["submission_key"],
+            unique=True,
+        )
 
     # Preserve the catalogue values currently associated with existing orders.
     op.execute(sa.text("""
@@ -80,7 +90,11 @@ def upgrade() -> None:
 def downgrade() -> None:
     bind = op.get_bind()
     existing = {column["name"] for column in sa.inspect(bind).get_columns("orders")}
+    indexes = {index["name"] for index in sa.inspect(bind).get_indexes("orders")}
+    if "ix_orders_submission_key" in indexes:
+        op.drop_index("ix_orders_submission_key", table_name="orders")
     for name in (
+        "submission_key",
         "package_duration_snapshot",
         "package_inclusions_snapshot",
         "package_name_snapshot",
