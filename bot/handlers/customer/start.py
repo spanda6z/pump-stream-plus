@@ -5,9 +5,11 @@ from aiogram.filters import CommandStart, Command
 from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from bot.keyboards.customer import main_menu_kb
 from bot.services.order_service import OrderService
+from bot.db.models import Banner
 
 router = Router(name="start")
 
@@ -38,6 +40,17 @@ async def cmd_start(message: Message, session: AsyncSession, state: FSMContext) 
         first_name=message.from_user.first_name,
         last_name=message.from_user.last_name,
     )
+    banner = await session.scalar(
+        select(Banner)
+        .where(Banner.is_active.is_(True))
+        .order_by(Banner.created_at.desc())
+        .limit(1)
+    )
+    if banner is not None:
+        await message.answer_photo(
+            banner.file_id,
+            caption=banner.caption or "PUMP STREAM — PROMOTION. VISIBILITY. EXPOSURE.",
+        )
     await message.answer(WELCOME, reply_markup=main_menu_kb(), parse_mode="HTML")
 
 
