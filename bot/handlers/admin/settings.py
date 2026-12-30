@@ -1,13 +1,15 @@
-"""Bot settings, packages overview, FAQ/docs stubs."""
+"""Bot settings, package editor, FAQ & document management."""
 
 from aiogram import Router, F
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
-from sqlalchemy import select
+from aiogram.utils.keyboard import InlineKeyboardBuilder
+from sqlalchemy import select, func as sqlfunc
 from sqlalchemy.ext.asyncio import AsyncSession
+from decimal import Decimal, InvalidOperation
 
-from bot.db.models import Package, FAQ, Document
-from bot.keyboards.admin import admin_main_kb, packages_admin_kb
+from bot.db.models import Package, FAQ, Document, Service
+from bot.keyboards.admin import admin_main_kb, packages_admin_kb, package_edit_kb
 from bot.middlewares.auth import AdminOnlyMiddleware
 from bot.services.settings_service import SettingsService
 from bot.states import AdminStates
@@ -26,10 +28,8 @@ async def settings_menu(callback: CallbackQuery, session: AsyncSession) -> None:
         "<b>Bot Settings</b>\n\n"
         f"Support username: @{support}\n"
         f"Payment wallet:\n<code>{wallet or 'NOT SET'}</code>\n\n"
-        "Use the commands below or buttons to update."
+        "Use the buttons below to update."
     )
-    from aiogram.types import InlineKeyboardButton
-    from aiogram.utils.keyboard import InlineKeyboardBuilder
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text="Set Payment Wallet", callback_data="admin:set_wallet"))
     builder.row(InlineKeyboardButton(text="Set Support Username", callback_data="admin:set_support"))
@@ -78,6 +78,8 @@ async def set_support(message: Message, session: AsyncSession, state: FSMContext
     await message.answer(f"Support username set to @{username}")
 
 
+# ── Packages ──────────────────────────────────────────────────
+
 @router.callback_query(F.data == "admin:packages")
 async def manage_packages(callback: CallbackQuery, session: AsyncSession) -> None:
     result = await session.execute(
@@ -85,7 +87,7 @@ async def manage_packages(callback: CallbackQuery, session: AsyncSession) -> Non
     )
     packages = list(result.scalars().all())
     await callback.message.edit_text(
-        "<b>Manage Packages</b>\n\nSelect a package to edit name, price, inclusions, or active status.",
+        "<b>Manage Packages</b>\n\nSelect a package to edit, or add a new one.",
         reply_markup=packages_admin_kb(packages),
         parse_mode="HTML",
     )
@@ -94,7 +96,6 @@ async def manage_packages(callback: CallbackQuery, session: AsyncSession) -> Non
 
 @router.callback_query(F.data.startswith("admin_pkg:"))
 async def view_package(callback: CallbackQuery, session: AsyncSession) -> None:
-    from bot.keyboards.admin import package_edit_kb
     pkg_id = int(callback.data.split(":")[1])
     result = await session.execute(select(Package).where(Package.id == pkg_id))
     pkg = result.scalar_one_or_none()
@@ -131,9 +132,8 @@ async def toggle_package(callback: CallbackQuery, session: AsyncSession) -> None
 
 @router.callback_query(F.data.startswith("pkg_edit_name:"))
 async def edit_pkg_name_prompt(callback: CallbackQuery, state: FSMContext) -> None:
-    pkg_id = int(callback.data.split(":")[1])
     await state.set_state(AdminStates.edit_pkg_name)
-    await state.update_data(edit_pkg_id=pkg_id)
+    await state.update_data(edit_pkg_id=int(callback.data.split(":")[1]))
     await callback.message.edit_text("Send the new package name:")
     await callback.answer()
 
@@ -141,12 +141,11 @@ async def edit_pkg_name_prompt(callback: CallbackQuery, state: FSMContext) -> No
 @router.message(AdminStates.edit_pkg_name)
 async def save_pkg_name(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
-    pkg_id = data.get("edit_pkg_id")
     name = (message.text or "").strip()
     if not name or len(name) > 200:
         await message.answer("Invalid name. Try again.")
         return
-    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
     if not pkg:
         await message.answer("Package not found.")
@@ -160,18 +159,15 @@ async def save_pkg_name(message: Message, session: AsyncSession, state: FSMConte
 
 @router.callback_query(F.data.startswith("pkg_edit_price:"))
 async def edit_pkg_price_prompt(callback: CallbackQuery, state: FSMContext) -> None:
-    pkg_id = int(callback.data.split(":")[1])
     await state.set_state(AdminStates.edit_pkg_price)
-    await state.update_data(edit_pkg_id=pkg_id)
+    await state.update_data(edit_pkg_id=int(callback.data.split(":")[1]))
     await callback.message.edit_text("Send the new price in SOL (e.g. 3.5):")
     await callback.answer()
 
 
 @router.message(AdminStates.edit_pkg_price)
 async def save_pkg_price(message: Message, session: AsyncSession, state: FSMContext) -> None:
-    from decimal import Decimal, InvalidOperation
     data = await state.get_data()
-    pkg_id = data.get("edit_pkg_id")
     raw = (message.text or "").strip()
     try:
         price = Decimal(raw)
@@ -180,7 +176,7 @@ async def save_pkg_price(message: Message, session: AsyncSession, state: FSMCont
     except Exception:
         await message.answer("Invalid price. Send a positive number (e.g. 3 or 5.5).")
         return
-    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
     if not pkg:
         await message.answer("Package not found.")
@@ -194,9 +190,8 @@ async def save_pkg_price(message: Message, session: AsyncSession, state: FSMCont
 
 @router.callback_query(F.data.startswith("pkg_edit_inc:"))
 async def edit_pkg_inc_prompt(callback: CallbackQuery, state: FSMContext) -> None:
-    pkg_id = int(callback.data.split(":")[1])
     await state.set_state(AdminStates.edit_pkg_inclusions)
-    await state.update_data(edit_pkg_id=pkg_id)
+    await state.update_data(edit_pkg_id=int(callback.data.split(":")[1]))
     await callback.message.edit_text("Send the new inclusions text:")
     await callback.answer()
 
@@ -204,12 +199,11 @@ async def edit_pkg_inc_prompt(callback: CallbackQuery, state: FSMContext) -> Non
 @router.message(AdminStates.edit_pkg_inclusions)
 async def save_pkg_inc(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
-    pkg_id = data.get("edit_pkg_id")
     text = (message.text or "").strip()
     if not text:
         await message.answer("Inclusions cannot be empty.")
         return
-    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
     if not pkg:
         await message.answer("Package not found.")
@@ -223,9 +217,8 @@ async def save_pkg_inc(message: Message, session: AsyncSession, state: FSMContex
 
 @router.callback_query(F.data.startswith("pkg_edit_dur:"))
 async def edit_pkg_dur_prompt(callback: CallbackQuery, state: FSMContext) -> None:
-    pkg_id = int(callback.data.split(":")[1])
     await state.set_state(AdminStates.edit_pkg_duration)
-    await state.update_data(edit_pkg_id=pkg_id)
+    await state.update_data(edit_pkg_id=int(callback.data.split(":")[1]))
     await callback.message.edit_text("Send the new duration/quantity label (e.g. 30s video / 5 posts):")
     await callback.answer()
 
@@ -233,9 +226,8 @@ async def edit_pkg_dur_prompt(callback: CallbackQuery, state: FSMContext) -> Non
 @router.message(AdminStates.edit_pkg_duration)
 async def save_pkg_dur(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
-    pkg_id = data.get("edit_pkg_id")
     text = (message.text or "").strip()
-    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
     if not pkg:
         await message.answer("Package not found.")
@@ -247,49 +239,246 @@ async def save_pkg_dur(message: Message, session: AsyncSession, state: FSMContex
     await message.answer("Duration/qty updated.")
 
 
-@router.callback_query(F.data == "admin:faqs")
-async def manage_faqs(callback: CallbackQuery, session: AsyncSession) -> None:
-    result = await session.execute(select(FAQ).order_by(FAQ.sort_order))
-    faqs = list(result.scalars().all())
-    lines = ["<b>FAQs</b>\n"]
-    for f in faqs:
-        pub = "✓" if f.is_published else "✗"
-        lines.append(f"{pub} {f.question[:50]}")
-    lines.append("\nEditing FAQs is currently done via database or seed. Full CRUD UI can be extended.")
+@router.callback_query(F.data == "admin:add_package")
+async def add_package_start(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
+    result = await session.execute(
+        select(Service).where(Service.is_active.is_(True)).order_by(Service.sort_order)
+    )
+    services = list(result.scalars().all())
+    if not services:
+        await callback.answer("No services available. Seed data first.", show_alert=True)
+        return
+    builder = InlineKeyboardBuilder()
+    for s in services:
+        builder.row(InlineKeyboardButton(text=s.name, callback_data=f"add_pkg_svc:{s.id}"))
+    builder.row(InlineKeyboardButton(text="« Cancel", callback_data="admin:packages"))
+    await state.set_state(AdminStates.add_pkg_service)
     await callback.message.edit_text(
-        "\n".join(lines),
-        reply_markup=admin_main_kb(),
+        "<b>Add Package</b>\n\nSelect the service this package belongs to:",
+        reply_markup=builder.as_markup(),
         parse_mode="HTML",
     )
     await callback.answer()
 
+
+@router.callback_query(AdminStates.add_pkg_service, F.data.startswith("add_pkg_svc:"))
+async def add_pkg_choose_service(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.update_data(add_service_id=int(callback.data.split(":")[1]))
+    await state.set_state(AdminStates.add_pkg_name)
+    await callback.message.edit_text("Send the package name (e.g. Standard, 50 Callouts):")
+    await callback.answer()
+
+
+@router.message(AdminStates.add_pkg_name)
+async def add_pkg_name(message: Message, state: FSMContext) -> None:
+    name = (message.text or "").strip()
+    if len(name) < 2 or len(name) > 200:
+        await message.answer("Name must be 2–200 characters.")
+        return
+    code = name.lower().replace(" ", "_")[:40]
+    await state.update_data(add_pkg_name=name, add_pkg_code=code)
+    await state.set_state(AdminStates.add_pkg_price)
+    await message.answer("Send the price in SOL (e.g. 3 or 5.5):")
+
+
+@router.message(AdminStates.add_pkg_price)
+async def add_pkg_price(message: Message, state: FSMContext) -> None:
+    raw = (message.text or "").strip()
+    try:
+        price = Decimal(raw)
+        if price <= 0:
+            raise InvalidOperation
+    except Exception:
+        await message.answer("Invalid price. Send a positive number.")
+        return
+    await state.update_data(add_pkg_price=str(price))
+    await state.set_state(AdminStates.add_pkg_inclusions)
+    await message.answer("Send the inclusions text (what the package includes):")
+
+
+@router.message(AdminStates.add_pkg_inclusions)
+async def add_pkg_inclusions(message: Message, state: FSMContext) -> None:
+    text = (message.text or "").strip()
+    if not text:
+        await message.answer("Inclusions cannot be empty.")
+        return
+    await state.update_data(add_pkg_inclusions=text)
+    await state.set_state(AdminStates.add_pkg_duration)
+    await message.answer("Send duration/quantity label (e.g. 30s video / 5 posts). Or send - to skip:")
+
+
+@router.message(AdminStates.add_pkg_duration)
+async def add_pkg_finish(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    data = await state.get_data()
+    dur = (message.text or "").strip()
+    if dur == "-":
+        dur = None
+    service_id = data.get("add_service_id")
+    name = data.get("add_pkg_name")
+    code = data.get("add_pkg_code")
+    price = Decimal(data.get("add_pkg_price"))
+    inclusions = data.get("add_pkg_inclusions")
+    exists = await session.scalar(
+        select(Package).where(Package.service_id == service_id, Package.code == code)
+    )
+    if exists:
+        code = f"{code}_{exists.id + 1}"
+    session.add(Package(
+        service_id=service_id, code=code, name=name, price_sol=price,
+        inclusions=inclusions, duration_or_qty=dur, is_active=True, sort_order=99,
+    ))
+    await session.commit()
+    await state.clear()
+    pkgs = list((await session.execute(
+        select(Package).order_by(Package.service_id, Package.sort_order)
+    )).scalars().all())
+    await message.answer(
+        f"Package <b>{name}</b> created at <b>{price:g} SOL</b>.\nIt is active and visible to customers.",
+        reply_markup=packages_admin_kb(pkgs),
+        parse_mode="HTML",
+    )
+
+
+# ── FAQs ──────────────────────────────────────────────────────
+
+@router.callback_query(F.data == "admin:faqs")
+async def manage_faqs(callback: CallbackQuery, session: AsyncSession) -> None:
+    result = await session.execute(select(FAQ).order_by(FAQ.sort_order))
+    faqs = list(result.scalars().all())
+    builder = InlineKeyboardBuilder()
+    lines = ["<b>FAQs</b>\nTap to toggle publish status.\n"]
+    for f in faqs:
+        pub = "✓" if f.is_published else "✗"
+        lines.append(f"{pub} {f.question[:50]}")
+        builder.row(InlineKeyboardButton(
+            text=f"{pub} {f.question[:40]}", callback_data=f"faq_toggle:{f.id}"
+        ))
+    builder.row(InlineKeyboardButton(text="+ Add FAQ", callback_data="admin:add_faq"))
+    builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
+    await callback.message.edit_text(
+        "\n".join(lines) if faqs else "<b>FAQs</b>\n\nNo FAQs yet.",
+        reply_markup=builder.as_markup(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("faq_toggle:"))
+async def toggle_faq(callback: CallbackQuery, session: AsyncSession) -> None:
+    faq_id = int(callback.data.split(":")[1])
+    result = await session.execute(select(FAQ).where(FAQ.id == faq_id))
+    faq = result.scalar_one_or_none()
+    if not faq:
+        await callback.answer("Not found.", show_alert=True)
+        return
+    faq.is_published = not faq.is_published
+    await session.commit()
+    await callback.answer(f"{'Published' if faq.is_published else 'Unpublished'}")
+    callback.data = "admin:faqs"
+    await manage_faqs(callback, session)
+
+
+@router.callback_query(F.data == "admin:add_faq")
+async def add_faq_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(AdminStates.adding_faq_question)
+    await callback.message.edit_text("Send the FAQ question:")
+    await callback.answer()
+
+
+@router.message(AdminStates.adding_faq_question)
+async def add_faq_question(message: Message, state: FSMContext) -> None:
+    q = (message.text or "").strip()
+    if len(q) < 5:
+        await message.answer("Question too short.")
+        return
+    await state.update_data(faq_question=q)
+    await state.set_state(AdminStates.adding_faq_answer)
+    await message.answer("Send the answer:")
+
+
+@router.message(AdminStates.adding_faq_answer)
+async def add_faq_answer(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    a = (message.text or "").strip()
+    if len(a) < 5:
+        await message.answer("Answer too short.")
+        return
+    data = await state.get_data()
+    count = await session.scalar(select(sqlfunc.count(FAQ.id))) or 0
+    session.add(FAQ(question=data.get("faq_question"), answer=a, is_published=True, sort_order=count + 1))
+    await session.commit()
+    await state.clear()
+    await message.answer(f"FAQ added and published.\n<b>Q:</b> {data.get('faq_question')}", parse_mode="HTML")
+
+
+# ── Documents ─────────────────────────────────────────────────
 
 @router.callback_query(F.data == "admin:documents")
 async def manage_documents(callback: CallbackQuery, session: AsyncSession) -> None:
     result = await session.execute(select(Document).order_by(Document.sort_order))
     docs = list(result.scalars().all())
-    lines = ["<b>Documents</b>\n"]
+    builder = InlineKeyboardBuilder()
+    lines = ["<b>Documents</b>\nTap to toggle publish. Upload PDFs with the button below.\n"]
     for d in docs:
         pub = "✓" if d.is_published else "✗"
         lines.append(f"{pub} {d.title}")
-    lines.append(
-        "\nTo add a document: upload a PDF to the bot in a private chat with an admin, "
-        "then store the file_id in the documents table and set is_published=true."
-    )
+        builder.row(InlineKeyboardButton(
+            text=f"{pub} {d.title[:40]}", callback_data=f"doc_toggle:{d.id}"
+        ))
+    builder.row(InlineKeyboardButton(text="+ Upload Document", callback_data="admin:upload_doc"))
+    builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
-        "\n".join(lines),
-        reply_markup=admin_main_kb(),
+        "\n".join(lines) if docs else "<b>Documents</b>\n\nNo documents yet. Upload one below.",
+        reply_markup=builder.as_markup(),
         parse_mode="HTML",
     )
     await callback.answer()
 
 
+@router.callback_query(F.data == "admin:upload_doc")
+async def upload_doc_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.set_state(AdminStates.uploading_document)
+    await callback.message.edit_text(
+        "Send a PDF document now.\nYou can also send a caption as the document title."
+    )
+    await callback.answer()
+
+
+@router.message(AdminStates.uploading_document)
+async def save_uploaded_doc(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    doc = message.document
+    if not doc:
+        await message.answer("Please send a document (PDF preferred).")
+        return
+    title = (message.caption or doc.file_name or "Document").strip()[:200]
+    max_order = await session.scalar(select(sqlfunc.max(Document.sort_order))) or 0
+    session.add(Document(title=title, file_id=doc.file_id, is_published=True, sort_order=max_order + 1))
+    await session.commit()
+    await state.clear()
+    await message.answer(
+        f"Document <b>{title}</b> uploaded and published.\nCustomers can download it from the Document Centre.",
+        parse_mode="HTML",
+    )
+
+
+@router.callback_query(F.data.startswith("doc_toggle:"))
+async def toggle_doc(callback: CallbackQuery, session: AsyncSession) -> None:
+    doc_id = int(callback.data.split(":")[1])
+    result = await session.execute(select(Document).where(Document.id == doc_id))
+    doc = result.scalar_one_or_none()
+    if not doc:
+        await callback.answer("Not found.", show_alert=True)
+        return
+    doc.is_published = not doc.is_published
+    await session.commit()
+    await callback.answer(f"{'Published' if doc.is_published else 'Unpublished'}")
+    callback.data = "admin:documents"
+    await manage_documents(callback, session)
+
+
 @router.callback_query(F.data == "admin:customers")
 async def customers_stub(callback: CallbackQuery) -> None:
     await callback.message.edit_text(
-        "<b>Customer Records</b>\n\n"
-        "Customer list is available via order detail views. "
-        "A dedicated customer browser can be added in a later iteration.",
+        "<b>Customer Records</b>\n\nCustomer list is available via order detail views.",
         reply_markup=admin_main_kb(),
         parse_mode="HTML",
     )
@@ -299,8 +488,7 @@ async def customers_stub(callback: CallbackQuery) -> None:
 @router.callback_query(F.data == "admin:invoices")
 async def invoices_stub(callback: CallbackQuery) -> None:
     await callback.message.edit_text(
-        "<b>Manage Invoices</b>\n\n"
-        "Invoices are linked 1:1 with orders. Open any order and use “View Invoice”.",
+        "<b>Manage Invoices</b>\n\nInvoices are linked 1:1 with orders. Open any order and use View Invoice.",
         reply_markup=admin_main_kb(),
         parse_mode="HTML",
     )
