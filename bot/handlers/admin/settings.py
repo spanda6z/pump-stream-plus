@@ -106,12 +106,12 @@ async def view_package(callback: CallbackQuery, session: AsyncSession) -> None:
         return
     active = "Active" if pkg.is_active else "Inactive"
     text = (
-        f"<b>Package: {escape(pkg.name)}</b>\\n\\n"
-        f"Code: <code>{escape(pkg.code)}</code>\\n"
-        f"Price: <b>{pkg.price_sol:g} SOL</b>\\n"
-        f"Duration/Qty: {escape(pkg.duration_or_qty or '—')}\\n"
-        f"Status: {active}\\n\\n"
-        f"<b>Inclusions:</b>\\n{escape(pkg.inclusions or '—')}"
+        f"<b>Package: {escape(pkg.name)}</b>\n\n"
+        f"Code: <code>{escape(pkg.code)}</code>\n"
+        f"Price: <b>{pkg.price_sol:g} SOL</b>\n"
+        f"Duration/Qty: {escape(pkg.duration_or_qty or '—')}\n"
+        f"Status: {active}\n\n"
+        f"<b>Inclusions:</b>\n{escape(pkg.inclusions or '—')}"
     )
     await callback.message.edit_text(text, reply_markup=package_edit_kb(pkg.id), parse_mode="HTML")
     await callback.answer()
