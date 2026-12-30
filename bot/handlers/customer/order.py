@@ -1,6 +1,7 @@
 """Customer order flow: service → package → details → review → confirm."""
 
 from decimal import Decimal
+from html import escape
 from urllib.parse import urlsplit
 from typing import Optional
 
