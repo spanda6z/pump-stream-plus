@@ -24,6 +24,7 @@ def admin_main_kb() -> InlineKeyboardMarkup:
     builder.row(InlineKeyboardButton(text="Customer Records", callback_data="admin:customers"))
     builder.row(InlineKeyboardButton(text="Manage Invoices", callback_data="admin:invoices"))
     builder.row(InlineKeyboardButton(text="Update Payment Status", callback_data="admin:payments"))
+    builder.row(InlineKeyboardButton(text="Manage Services", callback_data="admin:services"))
     builder.row(InlineKeyboardButton(text="Manage Packages", callback_data="admin:packages"))
     builder.row(InlineKeyboardButton(text="Manage Documents", callback_data="admin:documents"))
     builder.row(InlineKeyboardButton(text="Manage FAQs", callback_data="admin:faqs"))
