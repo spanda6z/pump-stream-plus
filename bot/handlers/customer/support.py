@@ -15,9 +15,9 @@ async def support_menu(callback: CallbackQuery, session: AsyncSession) -> None:
     settings = SettingsService(session)
     username = await settings.get_support_username()
     text = (
-        "<b>PUMP STREAM SUPPORT</b>\n\n"
-        "Need assistance with an order, invoice, payment, or promotional package?\n\n"
-        "Our support team is available to assist you."
+        "💬 <b>PUMP STREAM SUPPORT</b>\n\n"
+        "Need help with an order, invoice, payment, or package?\n\n"
+        "Our team is ready to assist you. Choose an option below:"
     )
     await callback.message.edit_text(
         text,

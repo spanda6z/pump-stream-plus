@@ -19,13 +19,13 @@ async def faq_list(callback: CallbackQuery, session: AsyncSession) -> None:
     faqs = list(result.scalars().all())
     if not faqs:
         await callback.message.edit_text(
-            "<b>FAQ</b>\n\nNo published FAQs at the moment.",
+            "❓ <b>FAQ</b>\n\nNo published FAQs at the moment.",
             reply_markup=back_to_main_kb(),
             parse_mode="HTML",
         )
     else:
         await callback.message.edit_text(
-            "<b>Frequently Asked Questions</b>\n\nSelect a question:",
+            "❓ <b>Frequently Asked Questions</b>\n\nSelect a question:",
             reply_markup=faq_list_kb(faqs),
             parse_mode="HTML",
         )

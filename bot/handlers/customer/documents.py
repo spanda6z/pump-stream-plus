@@ -22,16 +22,16 @@ async def documents_list(callback: CallbackQuery, session: AsyncSession) -> None
     published = [d for d in docs if d.file_id or d.local_path]
     if not published:
         await callback.message.edit_text(
-            "<b>PUMP STREAM — DOCUMENT CENTRE</b>\n\n"
-            "No documents are currently available.\n"
+            "📄 <b>Document Centre</b>\n\n"
+            "No documents are available right now.\n"
             "Please check back later or contact support.",
             reply_markup=back_to_main_kb(),
             parse_mode="HTML",
         )
     else:
         await callback.message.edit_text(
-            "<b>PUMP STREAM — DOCUMENT CENTRE</b>\n\n"
-            "Available Documents:\nSelect a document to open or download.",
+            "📄 <b>Document Centre</b>\n\n"
+            "Select a document to open or download:",
             reply_markup=documents_kb(published),
             parse_mode="HTML",
         )

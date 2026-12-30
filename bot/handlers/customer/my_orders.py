@@ -17,13 +17,13 @@ async def list_my_orders(callback: CallbackQuery, session: AsyncSession) -> None
     orders = await svc.get_user_orders(callback.from_user.id)
     if not orders:
         await callback.message.edit_text(
-            "<b>My Orders</b>\n\nYou have no orders yet.\nUse “Place an Order” to get started.",
+            "📋 <b>My Orders</b>\n\nYou have no orders yet.\nTap <b>Place an Order</b> to get started.",
             reply_markup=back_to_main_kb(),
             parse_mode="HTML",
         )
     else:
         await callback.message.edit_text(
-            "<b>My Orders</b>\n\nSelect an order to view details.",
+            "📋 <b>My Orders</b>\n\nSelect an order to view details:",
             reply_markup=my_orders_kb(orders),
             parse_mode="HTML",
         )
