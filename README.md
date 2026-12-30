@@ -13,24 +13,24 @@ Professional Telegram bot for Pump.fun promotional service order intake, invoici
 ## Features
 
 ### Customer
-- Clean branded main menu
-- Service & package selection (Takes / Callouts / Livestream)
-- Guided order form with review & confirm
-- Automatic invoice (message + PDF)
+- Branded main menu with Our Services, My Account, Announcements and support
+- Service & package catalogue (Takes / Callouts / Livestream)
+- Guided order form with project details, review & confirm
+- Duplicate-submit protection for each order draft
+- Invoice message + PDF with manual payment instructions
 - My Orders history with status & invoice access
-- Admin Support section
-- FAQ system
-- Document centre
+- Direct Admin Support contact
+- Published FAQ, announcements and document centre
 
 ### Administrator (`/admin`)
 - Dashboard overview (counts by status)
 - Manage & search orders
-- Manual order status updates (with customer notification)
-- Manual payment status updates (with customer notification)
-- Package enable/disable
-- Configure payment wallet & support username
+- Manual order and payment status updates (independent workflows)
+- Package catalogue editing, pricing and availability controls
+- Configure and validate payment wallet & support username
+- Create, edit, publish and unpublish announcements
 - Broadcast messages to all users
-- FAQ & document visibility overview
+- FAQ and document publishing controls
 
 ---
 
@@ -84,10 +84,11 @@ or apply the checked-in schema migration (recommended for existing installations
 alembic upgrade head
 ```
 
-The order snapshot migration backfills existing orders from their currently linked
-service and package records. New orders then retain their own service name,
-package name, inclusions, duration/quantity, and price even if the catalogue is
-edited later. Back up the database before applying migrations.
+The migration creates newly introduced tables, adds the order submission key and
+status values, and backfills historical service/package snapshots from linked
+catalogue records. New orders retain their service name, package name, inclusions,
+duration/quantity, and price even if the catalogue is edited later. Back up the
+database before applying migrations.
 
 ### 3. Run
 
@@ -130,8 +131,8 @@ bot/
     base.py
     models.py
   handlers/
-    customer/         # order flow, my orders, FAQ, docs, support
-    admin/            # panel, orders, settings, broadcast
+    customer/         # order flow, account, catalogue, announcements, FAQ, docs, support
+    admin/            # panel, orders, settings, announcements, broadcast
   keyboards/
   middlewares/        # DB session + admin auth
   services/           # order, invoice, settings, seed
@@ -144,7 +145,9 @@ docs/
 ## Important Scope Notes
 
 - Payment status is **never** changed automatically from chain data.
+- Payment and order/fulfilment statuses are independent.
 - No promotional fulfilment is performed by the bot.
+- Order drafts use unique submission keys to prevent duplicate orders on repeated confirmation callbacks.
 - Wallet address is fully configurable; never hard-code production wallets in source.
 - Customers can only see their own orders (ownership checked by Telegram user ID).
 
@@ -157,6 +160,7 @@ docs/
 3. Back up the PostgreSQL database regularly.
 4. For high availability prefer webhook + reverse proxy (nginx/Caddy) with TLS.
 5. Monitor logs for Telegram API errors and database connectivity.
+6. GitHub Actions compiles Python sources and runs the unit test suite on pushes and pull requests.
 
 ---
 
