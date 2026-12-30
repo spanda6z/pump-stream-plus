@@ -24,11 +24,18 @@ from bot.db.base import Base
 
 
 class OrderStatus(str, PyEnum):
+    # Current order/fulfilment lifecycle.
+    ORDER_RECORDED = "order_recorded"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    READY_FOR_ADMIN_HANDLING = "ready_for_admin_handling"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+    # Legacy values retained so existing database rows remain readable.
     AWAITING_PAYMENT = "awaiting_payment"
     PAYMENT_UNDER_REVIEW = "payment_under_review"
     PAYMENT_CONFIRMED = "payment_confirmed"
-    ORDER_RECORDED = "order_recorded"
-    CANCELLED = "cancelled"
 
 
 class PaymentStatus(str, PyEnum):
