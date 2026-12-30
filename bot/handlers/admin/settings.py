@@ -364,9 +364,10 @@ async def manage_faqs(callback: CallbackQuery, session: AsyncSession) -> None:
     for f in faqs:
         pub = "✓" if f.is_published else "✗"
         lines.append(f"{pub} {f.question[:50]}")
-        builder.row(InlineKeyboardButton(
-            text=f"{pub} {f.question[:40]}", callback_data=f"faq_toggle:{f.id}"
-        ))
+        builder.row(
+            InlineKeyboardButton(text=f"{pub} {f.question[:32]}", callback_data=f"faq_toggle:{f.id}"),
+            InlineKeyboardButton(text="Edit", callback_data=f"faq_edit:{f.id}"),
+        )
     builder.row(InlineKeyboardButton(text="+ Add FAQ", callback_data="admin:add_faq"))
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
@@ -435,9 +436,10 @@ async def manage_documents(callback: CallbackQuery, session: AsyncSession) -> No
     for d in docs:
         pub = "✓" if d.is_published else "✗"
         lines.append(f"{pub} {d.title}")
-        builder.row(InlineKeyboardButton(
-            text=f"{pub} {d.title[:40]}", callback_data=f"doc_toggle:{d.id}"
-        ))
+        builder.row(
+            InlineKeyboardButton(text=f"{pub} {d.title[:32]}", callback_data=f"doc_toggle:{d.id}"),
+            InlineKeyboardButton(text="Edit", callback_data=f"doc_edit:{d.id}"),
+        )
     builder.row(InlineKeyboardButton(text="+ Upload Document", callback_data="admin:upload_doc"))
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
@@ -514,3 +516,95 @@ async def payments_shortcut(callback: CallbackQuery, session: AsyncSession) -> N
     from bot.handlers.admin.orders import list_orders
     callback.data = "admin:orders"
     await list_orders(callback, session)
+
+
+@router.callback_query(F.data.startswith("faq_edit:"))
+async def faq_edit_menu(callback: CallbackQuery) -> None:
+    faq_id = int(callback.data.split(":")[1])
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="Edit Question", callback_data=f"faq_edit_question:{faq_id}"))
+    builder.row(InlineKeyboardButton(text="Edit Answer", callback_data=f"faq_edit_answer:{faq_id}"))
+    builder.row(InlineKeyboardButton(text="« Back", callback_data="admin:faqs"))
+    await callback.message.edit_text("Choose the FAQ field to edit:", reply_markup=builder.as_markup())
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("faq_edit_question:"))
+async def faq_edit_question_start(callback: CallbackQuery, state: FSMContext) -> None:
+    faq_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_faq_id=faq_id)
+    await state.set_state(AdminStates.editing_faq_question)
+    await callback.message.edit_text("Send the replacement FAQ question:")
+    await callback.answer()
+
+
+@router.message(AdminStates.editing_faq_question)
+async def faq_edit_question_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    question = (message.text or "").strip()
+    if len(question) < 5 or len(question) > 512 or len(escape(question)) > 800:
+        await message.answer("Question must be 5–512 characters and safe to display.")
+        return
+    data = await state.get_data()
+    faq = await session.get(FAQ, data.get("edit_faq_id"))
+    if faq is None:
+        await state.clear()
+        await message.answer("FAQ not found.")
+        return
+    faq.question = question
+    await session.commit()
+    await state.clear()
+    await message.answer("FAQ question updated.")
+
+
+@router.callback_query(F.data.startswith("faq_edit_answer:"))
+async def faq_edit_answer_start(callback: CallbackQuery, state: FSMContext) -> None:
+    faq_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_faq_id=faq_id)
+    await state.set_state(AdminStates.editing_faq_answer)
+    await callback.message.edit_text("Send the replacement FAQ answer:")
+    await callback.answer()
+
+
+@router.message(AdminStates.editing_faq_answer)
+async def faq_edit_answer_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    answer = (message.text or "").strip()
+    if len(answer) < 5 or len(escape(answer)) > 2500:
+        await message.answer("Answer must be at least 5 characters and no more than 2,500 rendered characters.")
+        return
+    data = await state.get_data()
+    faq = await session.get(FAQ, data.get("edit_faq_id"))
+    if faq is None:
+        await state.clear()
+        await message.answer("FAQ not found.")
+        return
+    faq.answer = answer
+    await session.commit()
+    await state.clear()
+    await message.answer("FAQ answer updated.")
+
+
+@router.callback_query(F.data.startswith("doc_edit:"))
+async def document_edit_start(callback: CallbackQuery, state: FSMContext) -> None:
+    doc_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_document_id=doc_id)
+    await state.set_state(AdminStates.editing_document_title)
+    await callback.message.edit_text("Send the replacement document title (max 200 characters):")
+    await callback.answer()
+
+
+@router.message(AdminStates.editing_document_title)
+async def document_edit_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    title = (message.text or "").strip()
+    if not title or len(title) > 200 or len(escape(title)) > 800:
+        await message.answer("Document title must be 1–200 characters and safe to display.")
+        return
+    data = await state.get_data()
+    document = await session.get(Document, data.get("edit_document_id"))
+    if document is None:
+        await state.clear()
+        await message.answer("Document not found.")
+        return
+    document.title = title
+    await session.commit()
+    await state.clear()
+    await message.answer(f"Document title updated to <b>{escape(title)}</b>.", parse_mode="HTML")
