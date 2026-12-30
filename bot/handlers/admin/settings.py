@@ -335,7 +335,7 @@ async def add_pkg_finish(message: Message, session: AsyncSession, state: FSMCont
         select(Package).order_by(Package.service_id, Package.sort_order)
     )).scalars().all())
     await message.answer(
-        f"Package <b>{name}</b> created at <b>{price:g} SOL</b>.\nIt is active and visible to customers.",
+        f"Package <b>{escape(name)}</b> created at <b>{price:g} SOL</b>.\nIt is active and visible to customers.",
         reply_markup=packages_admin_kb(pkgs),
         parse_mode="HTML",
     )
@@ -409,7 +409,7 @@ async def add_faq_answer(message: Message, session: AsyncSession, state: FSMCont
     session.add(FAQ(question=data.get("faq_question"), answer=a, is_published=True, sort_order=count + 1))
     await session.commit()
     await state.clear()
-    await message.answer(f"FAQ added and published.\n<b>Q:</b> {data.get('faq_question')}", parse_mode="HTML")
+    await message.answer(f"FAQ added and published.\n<b>Q:</b> {escape(str(data.get('faq_question') or ''))}", parse_mode="HTML")
 
 
 # ── Documents ─────────────────────────────────────────────────
@@ -457,7 +457,7 @@ async def save_uploaded_doc(message: Message, session: AsyncSession, state: FSMC
     await session.commit()
     await state.clear()
     await message.answer(
-        f"Document <b>{title}</b> uploaded and published.\nCustomers can download it from the Document Centre.",
+        f"Document <b>{escape(title)}</b> uploaded and published.\nCustomers can download it from the Document Centre.",
         parse_mode="HTML",
     )
 
