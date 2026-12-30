@@ -1,7 +1,6 @@
 """Order creation, reference generation, and status management."""
 
 from datetime import datetime
-from decimal import Decimal
 from typing import List, Optional
 from uuid import uuid4
 
@@ -65,7 +64,6 @@ class OrderService:
         pump_fun_url: str,
         contact_username: Optional[str],
         extra_data: Optional[str],
-        total_sol: Decimal,
     ) -> Order:
         # Lock and refresh the catalogue row at confirmation time. The price and
         # availability must come from the database, not an earlier FSM selection.
