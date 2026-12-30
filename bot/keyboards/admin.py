@@ -29,6 +29,7 @@ def admin_main_kb() -> InlineKeyboardMarkup:
     builder.row(InlineKeyboardButton(text="Manage Documents", callback_data="admin:documents"))
     builder.row(InlineKeyboardButton(text="Manage FAQs", callback_data="admin:faqs"))
     builder.row(InlineKeyboardButton(text="Manage Announcements", callback_data="admin:announcements"))
+    builder.row(InlineKeyboardButton(text="Manage Welcome Banners", callback_data="admin:banners"))
     builder.row(InlineKeyboardButton(text="Broadcast Messages", callback_data="admin:broadcast"))
     builder.row(InlineKeyboardButton(text="Bot Settings", callback_data="admin:settings"))
     builder.row(InlineKeyboardButton(text="« Exit Admin", callback_data="menu:main"))
