@@ -101,7 +101,7 @@ class OrderService:
             pump_fun_url=pump_fun_url,
             contact_username=contact_username,
             extra_data=extra_data,
-            status=OrderStatus.AWAITING_PAYMENT,
+            status=OrderStatus.ORDER_RECORDED,
             payment_status=PaymentStatus.AWAITING_PAYMENT,
             total_sol=package.price_sol,
         )
@@ -114,7 +114,7 @@ class OrderService:
             OrderStatusHistory(
                 order_id=order.id,
                 previous_status=None,
-                new_status=OrderStatus.AWAITING_PAYMENT.value,
+                new_status=OrderStatus.ORDER_RECORDED.value,
                 admin_telegram_id=None,
                 note="Order created",
             )
