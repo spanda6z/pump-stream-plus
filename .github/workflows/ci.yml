@@ -4,10 +4,14 @@ on:
   push:
     branches:
       - main
-      - build/pump-stream-foundation
+      - 'build/**'
   pull_request:
     branches:
       - main
+
+concurrency:
+  group: pump-stream-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:
