@@ -288,7 +288,7 @@ async def add_pkg_price(message: Message, state: FSMContext) -> None:
     raw = (message.text or "").strip()
     try:
         price = Decimal(raw)
-        if price <= 0:
+        if not price.is_finite() or price <= 0 or price >= Decimal("1000000000") or max(0, -price.as_tuple().exponent) > 9:
             raise InvalidOperation
     except Exception:
         await message.answer("Invalid price. Send a positive number.")
