@@ -51,8 +51,20 @@ def admin_order_actions_kb(order_id: int) -> InlineKeyboardMarkup:
         InlineKeyboardButton(text="Update Order Status", callback_data=f"admin_status:{order_id}"),
         InlineKeyboardButton(text="Update Payment", callback_data=f"admin_pay:{order_id}"),
     )
+    builder.row(InlineKeyboardButton(text="Add Internal Note", callback_data=f"admin_note:{order_id}"))
     builder.row(InlineKeyboardButton(text="View Invoice", callback_data=f"admin_invoice:{order_id}"))
     builder.row(InlineKeyboardButton(text="« Orders", callback_data="admin:orders"))
+    return builder.as_markup()
+
+
+def package_edit_kb(package_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="Edit Name", callback_data=f"pkg_edit_name:{package_id}"))
+    builder.row(InlineKeyboardButton(text="Edit Price (SOL)", callback_data=f"pkg_edit_price:{package_id}"))
+    builder.row(InlineKeyboardButton(text="Edit Inclusions", callback_data=f"pkg_edit_inc:{package_id}"))
+    builder.row(InlineKeyboardButton(text="Edit Duration/Qty", callback_data=f"pkg_edit_dur:{package_id}"))
+    builder.row(InlineKeyboardButton(text="Toggle Active", callback_data=f"pkg_toggle:{package_id}"))
+    builder.row(InlineKeyboardButton(text="« Packages", callback_data="admin:packages"))
     return builder.as_markup()
 
 
