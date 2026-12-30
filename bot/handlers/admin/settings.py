@@ -709,17 +709,24 @@ async def customer_search(message: Message, session: AsyncSession, state: FSMCon
 
     query = select(User)
     if term.isdigit():
-        query = query.where(User.telegram_id == int(term))
-    else:
-        query = query.where(
-            or_(
-                User.username.ilike(term),
-                User.first_name.ilike(f"%{term}%"),
-                User.last_name.ilike(f"%{term}%"),
+        users = []
+        if len(term) <= 19 and int(term) <= 9_223_372_036_854_775_807:
+            result = await session.execute(
+                query.where(User.telegram_id == int(term)).limit(10)
             )
+            users = list(result.scalars().all())
+    else:
+        escaped_term = term.replace("%", r"\\%").replace("_", r"\\_")
+        result = await session.execute(
+            query.where(
+                or_(
+                    User.username.ilike(escaped_term, escape="\\"),
+                    User.first_name.ilike(f"%{escaped_term}%", escape="\\"),
+                    User.last_name.ilike(f"%{escaped_term}%", escape="\\"),
+                )
+            ).order_by(User.created_at.desc()).limit(10)
         )
-    result = await session.execute(query.order_by(User.created_at.desc()).limit(10))
-    users = list(result.scalars().all())
+        users = list(result.scalars().all())
     await state.clear()
 
     if not users:
