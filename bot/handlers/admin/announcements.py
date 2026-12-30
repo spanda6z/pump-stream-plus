@@ -88,7 +88,7 @@ async def add_announcement_title(message: Message, state: FSMContext) -> None:
         return
     await state.update_data(announcement_title=title)
     await state.set_state(AdminStates.adding_announcement_body)
-    await message.answer("Send the announcement body (max 3500 characters):")
+    await message.answer("Send the announcement body (max 2,500 rendered characters):")
 
 
 @router.message(AdminStates.adding_announcement_body)
