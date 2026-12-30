@@ -760,13 +760,18 @@ async def invoices_list(callback: CallbackQuery, session: AsyncSession) -> None:
 
 @router.callback_query(F.data.startswith("admin_invoice:"))
 async def invoice_detail(callback: CallbackQuery, session: AsyncSession) -> None:
-    invoice_id = int(callback.data.split(":")[1])
-    result = await session.execute(
+    record_id = int(callback.data.split(":")[1])
+    invoice = await session.scalar(
         select(Invoice)
-        .where(Invoice.id == invoice_id)
+        .where(Invoice.id == record_id)
         .options(selectinload(Invoice.order).selectinload(Order.user))
     )
-    invoice = result.scalar_one_or_none()
+    if invoice is None:
+        invoice = await session.scalar(
+            select(Invoice)
+            .where(Invoice.order_id == record_id)
+            .options(selectinload(Invoice.order).selectinload(Order.user))
+        )
     if invoice is None:
         await callback.answer("Invoice not found.", show_alert=True)
         return
