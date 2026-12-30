@@ -30,7 +30,7 @@ async def account_overview(callback: CallbackQuery, session: AsyncSession) -> No
         select(func.count(Order.id)).where(Order.user_id == user.id)
     ) or 0
     username = f"@{escape(user.username)}" if user.username else "Not set"
-    name = escape(" ".join(part for part in (user.first_name, user.last_name) if part) or "Telegram customer")
+    name = escape((" ".join(part for part in (user.first_name, user.last_name) if part) or "Telegram customer")[:80])
     joined = user.created_at.strftime("%Y-%m-%d") if user.created_at else "—"
 
     text = (
