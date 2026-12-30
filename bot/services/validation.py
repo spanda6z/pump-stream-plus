@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 def is_valid_pump_fun_url(value: str) -> bool:
     """Return True only for HTTPS URLs whose host is Pump.fun or its subdomain."""
-    if not value or len(value) > 500:
+    if not value or len(value) > 500 or value != value.strip():
         return False
     try:
         parsed = urlsplit(value.strip())
