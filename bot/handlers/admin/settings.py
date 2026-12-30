@@ -1,7 +1,7 @@
 """Bot settings, package editor, FAQ & document management."""
 
 from aiogram import Router, F
-from aiogram.types import CallbackQuery, Message, InlineKeyboardButton
+from aiogram.types import CallbackQuery, Message, InlineKeyboardButton, BufferedInputFile
 from aiogram.fsm.context import FSMContext
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select, func as sqlfunc, or_
@@ -14,6 +14,7 @@ from bot.db.models import Package, FAQ, Document, Service, User, Order, Invoice
 from bot.keyboards.admin import admin_main_kb, packages_admin_kb, package_edit_kb
 from bot.middlewares.auth import AdminOnlyMiddleware
 from bot.services.settings_service import SettingsService
+from bot.services.invoice_service import InvoiceService
 from bot.services.validation import is_valid_solana_address, is_valid_telegram_username
 from bot.states import AdminStates
 
@@ -864,6 +865,14 @@ async def invoice_detail(callback: CallbackQuery, session: AsyncSession) -> None
     builder.row(InlineKeyboardButton(text="Open Order", callback_data=f"admin_order:{order.id}"))
     builder.row(InlineKeyboardButton(text="« Invoices", callback_data="admin:invoices"))
     await callback.message.edit_text(text, reply_markup=builder.as_markup(), parse_mode="HTML")
+    try:
+        pdf_bytes = InvoiceService(session).generate_pdf(order, invoice)
+        await callback.message.answer_document(
+            BufferedInputFile(pdf_bytes, filename=f"{invoice.reference}.pdf"),
+            caption=f"Invoice {invoice.reference}",
+        )
+    except Exception:
+        await callback.message.answer("Invoice details are available above. PDF generation is temporarily unavailable.")
     await callback.answer()
 
 
