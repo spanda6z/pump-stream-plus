@@ -52,8 +52,8 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
         f"<b>Order {escape(order.reference)}</b>\n\n"
         f"Service: {escape(order.service_name_snapshot or '—')}\n"
         f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\n"
-        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\n"
-        f"URL: {escape(order.pump_fun_url[:160])}\n"
+        f"Project: {escape(order.project_name[:100])} (${escape(order.token_ticker)})\n"
+        f"URL: {escape(order.pump_fun_url[:80])}\n"
         f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\n"
         f"Telegram ID: {user.telegram_id if user else '—'}\n\n"
         f"Order status: {escape(order.status.value)}\n"
@@ -61,9 +61,9 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
         f"Created: {order.created_at.strftime('%Y-%m-%d %H:%M') if order.created_at else '—'}"
     )
     if order.extra_data:
-        text += f"\n\nCustomer notes:\n{escape(order.extra_data[:500])}"
+        text += f"\n\nCustomer notes:\n{escape(order.extra_data[:200])}"
     if order.notes:
-        text += f"\n\n<b>Internal notes:</b>\n{escape(order.notes[:500])}"
+        text += f"\n\n<b>Internal notes:</b>\n{escape(order.notes[:200])}"
 
     await callback.message.edit_text(
         text,
