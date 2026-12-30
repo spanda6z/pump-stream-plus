@@ -30,6 +30,7 @@ Professional Telegram bot for Pump.fun promotional service order intake, invoici
 - Customer records and invoice browser
 - Configure and validate payment wallet & support username
 - Create, edit, publish and unpublish announcements
+- Upload and activate a customer welcome banner
 - Broadcast messages to all users
 - FAQ and document publishing controls
 
