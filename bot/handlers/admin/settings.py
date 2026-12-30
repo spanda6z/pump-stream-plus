@@ -892,3 +892,16 @@ async def document_edit_save(message: Message, session: AsyncSession, state: FSM
     await session.commit()
     await state.clear()
     await message.answer(f"Document title updated to <b>{escape(title)}</b>.", parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("admin_invoice_order:"))
+async def invoice_for_order(callback: CallbackQuery, session: AsyncSession) -> None:
+    order_id = int(callback.data.split(":")[1])
+    invoice_id = await session.scalar(
+        select(Invoice.id).where(Invoice.order_id == order_id)
+    )
+    if invoice_id is None:
+        await callback.answer("Invoice not found.", show_alert=True)
+        return
+    callback.data = f"admin_invoice:{invoice_id}"
+    await invoice_detail(callback, session)
