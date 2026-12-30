@@ -10,6 +10,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import Invoice, Order, PaymentStatus
@@ -38,9 +39,20 @@ class InvoiceService:
             payment_wallet=wallet or "NOT CONFIGURED — contact support",
             status=PaymentStatus.AWAITING_PAYMENT,
         )
-        self.session.add(invoice)
-        await self.session.flush()
-        return invoice
+        # A savepoint keeps the caller's transaction usable if another request
+        # creates the invoice for this order at the same time.
+        try:
+            async with self.session.begin_nested():
+                self.session.add(invoice)
+                await self.session.flush()
+            return invoice
+        except IntegrityError:
+            existing = await self.session.scalar(
+                select(Invoice).where(Invoice.order_id == order.id)
+            )
+            if existing is not None:
+                return existing
+            raise
 
     def format_invoice_message(self, order: Order, invoice: Invoice) -> str:
         service_name = order.service_name_snapshot or "—"
