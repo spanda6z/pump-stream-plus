@@ -61,7 +61,9 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
         f"Created: {order.created_at.strftime('%Y-%m-%d %H:%M') if order.created_at else '—'}"
     )
     if order.extra_data:
-        text += f"\n\nNotes:\n{order.extra_data}"
+        text += f"\n\nCustomer notes:\n{order.extra_data}"
+    if order.notes:
+        text += f"\n\n<b>Internal notes:</b>\n{order.notes}"
 
     await callback.message.edit_text(
         text,
@@ -209,3 +211,51 @@ async def admin_view_invoice(callback: CallbackQuery, session: AsyncSession) -> 
     text = inv_svc.format_invoice_message(order, order.invoice)
     await callback.message.answer(text, parse_mode="Markdown")
     await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_note:"))
+async def add_note_prompt(callback: CallbackQuery, state: FSMContext) -> None:
+    order_id = int(callback.data.split(":")[1])
+    await state.set_state(AdminStates.adding_order_note)
+    await state.update_data(note_order_id=order_id)
+    await callback.message.edit_text(
+        "Send the internal note for this order.\n"
+        "Notes are only visible to admins."
+    )
+    await callback.answer()
+
+
+@router.message(AdminStates.adding_order_note)
+async def save_order_note(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    data = await state.get_data()
+    order_id = data.get("note_order_id")
+    note = (message.text or "").strip()
+    if not note:
+        await message.answer("Note cannot be empty.")
+        return
+    if len(note) > 2000:
+        await message.answer("Note too long (max 2000 characters).")
+        return
+
+    svc = OrderService(session)
+    order = await svc.get_order_by_id(order_id)
+    if not order:
+        await message.answer("Order not found.")
+        await state.clear()
+        return
+
+    from datetime import datetime, timezone
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    admin_tag = message.from_user.username or str(message.from_user.id)
+    entry = f"[{stamp} @{admin_tag}] {note}"
+    if order.notes:
+        order.notes = order.notes.rstrip() + "\n" + entry
+    else:
+        order.notes = entry
+    await session.commit()
+    await state.clear()
+    await message.answer(
+        f"Note added to <code>{order.reference}</code>.",
+        reply_markup=admin_order_actions_kb(order.id),
+        parse_mode="HTML",
+    )
