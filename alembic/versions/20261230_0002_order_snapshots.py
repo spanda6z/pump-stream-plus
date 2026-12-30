@@ -18,6 +18,9 @@ depends_on = None
 
 def upgrade() -> None:
     bind = op.get_bind()
+    # Supports fresh databases as well as installations created by init_db().
+    Base.metadata.create_all(bind=bind, checkfirst=True)
+
     # Existing installations already have the legacy order_status enum.
     # Add the independent order/fulfilment lifecycle values without removing
     # legacy values needed to read historical rows.
@@ -32,8 +35,6 @@ def upgrade() -> None:
             f"ALTER TYPE order_status ADD VALUE IF NOT EXISTS '{status_value}'"
         ))
 
-    # Supports fresh databases as well as installations created by init_db().
-    Base.metadata.create_all(bind=bind, checkfirst=True)
 
     inspector = sa.inspect(bind)
     existing = {column["name"] for column in inspector.get_columns("orders")}
