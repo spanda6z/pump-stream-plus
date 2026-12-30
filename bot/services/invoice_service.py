@@ -150,7 +150,7 @@ class InvoiceService:
             ["Date", pdf_value(invoice.issued_at.strftime("%Y-%m-%d %H:%M UTC") if invoice.issued_at else "—")],
             ["Customer", pdf_value(f"@{order.contact_username or order.user.username or order.user.telegram_id}")],
             ["Project", pdf_value(order.project_name)],
-            ["Ticker", pdf_value(f"\${order.token_ticker}")],
+            ["Ticker", pdf_value("$" + order.token_ticker)],
             ["Service", pdf_value(order.service_name_snapshot or "—")],
             ["Package", pdf_value(order.package_name_snapshot or "—")],
             ["Package Details", pdf_value(order.package_inclusions_snapshot or "See package details")],
