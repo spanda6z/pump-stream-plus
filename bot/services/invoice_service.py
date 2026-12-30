@@ -9,6 +9,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import Invoice, Order, PaymentStatus
@@ -20,10 +21,14 @@ class InvoiceService:
         self.session = session
 
     async def create_invoice(self, order: Order) -> Invoice:
+        existing = await self.session.scalar(
+            select(Invoice).where(Invoice.order_id == order.id)
+        )
+        if existing:
+            return existing
+
         settings = SettingsService(self.session)
         wallet = await settings.get_payment_wallet()
-        prefix = await settings.get_invoice_prefix()
-
         inv_ref = f"INV-{order.reference}"
 
         invoice = Invoice(
@@ -38,10 +43,9 @@ class InvoiceService:
         return invoice
 
     def format_invoice_message(self, order: Order, invoice: Invoice) -> str:
-        pkg = order.package
-        service_name = pkg.service.name if pkg and pkg.service else "—"
-        package_name = pkg.name if pkg else "—"
-        inclusions = pkg.inclusions or "See package details"
+        service_name = order.service_name_snapshot or "—"
+        package_name = order.package_name_snapshot or "—"
+        inclusions = order.package_inclusions_snapshot or "See package details"
         wallet = invoice.payment_wallet
 
         lines = [
@@ -65,7 +69,7 @@ class InvoiceService:
             "",
             "PAYMENT INSTRUCTIONS",
             "Send the exact amount to the wallet below.",
-            "After payment, reply to this chat or contact support with your transaction signature.",
+            "After payment, contact Admin Support with your order reference if you need assistance.",
             "",
             f"Wallet: `{wallet}`",
             "",
@@ -120,8 +124,9 @@ class InvoiceService:
             ["Customer", f"@{order.contact_username or order.user.username or order.user.telegram_id}"],
             ["Project", order.project_name],
             ["Ticker", f"${order.token_ticker}"],
-            ["Service", order.package.service.name if order.package and order.package.service else "—"],
-            ["Package", order.package.name if order.package else "—"],
+            ["Service", order.service_name_snapshot or "—"],
+            ["Package", order.package_name_snapshot or "—"],
+            ["Package Details", order.package_inclusions_snapshot or "See package details"],
             ["Amount Due", f"{order.total_sol:g} SOL"],
             ["Payment Wallet", invoice.payment_wallet],
             ["Status", invoice.status.value.replace("_", " ").title()],
