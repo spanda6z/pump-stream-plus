@@ -32,9 +32,13 @@ async def show_announcements(callback: CallbackQuery, session: AsyncSession) -> 
         lines.append(f"• {escape(item.title[:70])} — {state}")
         builder.row(
             InlineKeyboardButton(
-                text=f"{'✓' if item.is_published else '○'} {item.title[:42]}",
+                text=f"{'✓' if item.is_published else '○'} {item.title[:30]}",
                 callback_data=f"announcement_toggle:{item.id}",
-            )
+            ),
+            InlineKeyboardButton(
+                text="Edit",
+                callback_data=f"announcement_edit:{item.id}",
+            ),
         )
     builder.row(InlineKeyboardButton(text="+ New Announcement", callback_data="admin:add_announcement"))
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
@@ -109,3 +113,73 @@ async def add_announcement_body(message: Message, session: AsyncSession, state: 
         reply_markup=admin_main_kb(),
         parse_mode="HTML",
     )
+
+
+@router.callback_query(F.data.startswith("announcement_edit:"))
+async def edit_announcement_menu(callback: CallbackQuery, state: FSMContext) -> None:
+    try:
+        item_id = int(callback.data.split(":")[1])
+    except (IndexError, ValueError):
+        await callback.answer("Announcement not found.", show_alert=True)
+        return
+    await state.update_data(edit_announcement_id=item_id)
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="Edit Title", callback_data=f"announcement_edit_title:{item_id}"))
+    builder.row(InlineKeyboardButton(text="Edit Body", callback_data=f"announcement_edit_body:{item_id}"))
+    builder.row(InlineKeyboardButton(text="« Back", callback_data="admin:announcements"))
+    await callback.message.edit_text("Choose what to edit:", reply_markup=builder.as_markup())
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("announcement_edit_title:"))
+async def edit_announcement_title_start(callback: CallbackQuery, state: FSMContext) -> None:
+    item_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_announcement_id=item_id)
+    await state.set_state(AdminStates.editing_announcement_title)
+    await callback.message.edit_text("Send the replacement announcement title:")
+    await callback.answer()
+
+
+@router.message(AdminStates.editing_announcement_title)
+async def edit_announcement_title_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    title = (message.text or "").strip()
+    if len(title) < 3 or len(title) > 255 or len(escape(title)) > 800:
+        await message.answer("Title must be 3–255 characters and safe to display.")
+        return
+    data = await state.get_data()
+    item = await session.get(Announcement, data.get("edit_announcement_id"))
+    if item is None:
+        await state.clear()
+        await message.answer("Announcement not found.")
+        return
+    item.title = title
+    await session.commit()
+    await state.clear()
+    await message.answer(f"Announcement title updated: <b>{escape(title)}</b>", parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("announcement_edit_body:"))
+async def edit_announcement_body_start(callback: CallbackQuery, state: FSMContext) -> None:
+    item_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_announcement_id=item_id)
+    await state.set_state(AdminStates.editing_announcement_body)
+    await callback.message.edit_text("Send the replacement announcement body:")
+    await callback.answer()
+
+
+@router.message(AdminStates.editing_announcement_body)
+async def edit_announcement_body_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    body = (message.text or "").strip()
+    if not body or len(escape(body)) > 2500:
+        await message.answer("Body must be non-empty and no more than 2,500 rendered characters.")
+        return
+    data = await state.get_data()
+    item = await session.get(Announcement, data.get("edit_announcement_id"))
+    if item is None:
+        await state.clear()
+        await message.answer("Announcement not found.")
+        return
+    item.body = body
+    await session.commit()
+    await state.clear()
+    await message.answer("Announcement body updated.")
