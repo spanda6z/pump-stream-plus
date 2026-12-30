@@ -78,12 +78,16 @@ Create the database, then either:
 python -m bot.main
 ```
 
-or with Alembic:
+or apply the checked-in schema migration (recommended for existing installations):
 
 ```bash
-alembic revision --autogenerate -m "initial"
 alembic upgrade head
 ```
+
+The order snapshot migration backfills existing orders from their currently linked
+service and package records. New orders then retain their own service name,
+package name, inclusions, duration/quantity, and price even if the catalogue is
+edited later. Back up the database before applying migrations.
 
 ### 3. Run
 
