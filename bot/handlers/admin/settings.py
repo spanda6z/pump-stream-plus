@@ -752,7 +752,7 @@ async def invoices_list(callback: CallbackQuery, session: AsyncSession) -> None:
         builder.row(
             InlineKeyboardButton(
                 text=f"{invoice.reference} · {invoice.amount_sol:g} SOL",
-                callback_data=f"admin_invoice:{invoice.id}",
+                callback_data=f"admin_invoice_record:{invoice.id}",
             )
         )
     builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
@@ -764,7 +764,7 @@ async def invoices_list(callback: CallbackQuery, session: AsyncSession) -> None:
     await callback.answer()
 
 
-@router.callback_query(F.data.startswith("admin_invoice:"))
+@router.callback_query(F.data.startswith("admin_invoice_record:"))
 async def invoice_detail(callback: CallbackQuery, session: AsyncSession) -> None:
     record_id = int(callback.data.split(":")[1])
     invoice = await session.scalar(
