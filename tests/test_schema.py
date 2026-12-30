@@ -62,6 +62,11 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                 enum_values = {row[0] for row in enum_result.fetchall()}
                 self.assertIn("order_recorded", enum_values)
                 self.assertIn("ready_for_admin_handling", enum_values)
+                legacy_order_states = await connection.scalar(text(
+                    "SELECT COUNT(*) FROM orders WHERE status::text IN "
+                    "('awaiting_payment', 'payment_under_review', 'payment_confirmed')"
+                ))
+                self.assertEqual(legacy_order_states, 0)
         finally:
             await engine.dispose()
 
