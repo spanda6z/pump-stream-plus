@@ -1,6 +1,7 @@
 """Customer order flow: service → package → details → review → confirm."""
 
 from html import escape
+import re
 from typing import Optional
 from uuid import uuid4
 
@@ -113,8 +114,8 @@ async def select_package(callback: CallbackQuery, session: AsyncSession, state: 
 @router.message(OrderStates.entering_project_name)
 async def enter_project_name(message: Message, state: FSMContext) -> None:
     name = (message.text or "").strip()
-    if len(name) < 2 or len(name) > 200:
-        await message.answer("Please enter a valid project name (2–200 characters).")
+    if len(name) < 2 or len(name) > 150 or len(escape(name)) > 500:
+        await message.answer("Please enter a valid project name (2–150 characters).")
         return
     await state.update_data(project_name=name)
     await state.set_state(OrderStates.entering_ticker)
@@ -128,8 +129,8 @@ async def enter_project_name(message: Message, state: FSMContext) -> None:
 @router.message(OrderStates.entering_ticker)
 async def enter_ticker(message: Message, state: FSMContext) -> None:
     ticker = (message.text or "").strip().lstrip("$").upper()
-    if len(ticker) < 1 or len(ticker) > 20:
-        await message.answer("Please enter a valid ticker (1–20 characters).")
+    if not re.fullmatch(r"[A-Z0-9][A-Z0-9._-]{0,19}", ticker):
+        await message.answer("Please enter a valid ticker using letters, numbers, dots, underscores or hyphens.")
         return
     await state.update_data(token_ticker=ticker)
     await state.set_state(OrderStates.entering_pump_url)
@@ -160,8 +161,8 @@ async def enter_pump_url(message: Message, state: FSMContext) -> None:
 @router.message(OrderStates.entering_contact)
 async def enter_contact(message: Message, state: FSMContext) -> None:
     contact = (message.text or "").strip().lstrip("@")
-    if len(contact) < 2 or len(contact) > 64:
-        await message.answer("Please enter a valid username or contact.")
+    if len(contact) < 2 or len(contact) > 64 or len(escape(contact)) > 250:
+        await message.answer("Please enter a valid username or contact (2–64 characters).")
         return
     await state.update_data(contact_username=contact)
 
