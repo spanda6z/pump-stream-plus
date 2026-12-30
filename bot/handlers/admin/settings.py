@@ -5,11 +5,12 @@ from aiogram.types import CallbackQuery, Message, InlineKeyboardButton
 from aiogram.fsm.context import FSMContext
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select, func as sqlfunc
+from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from decimal import Decimal, InvalidOperation
 from html import escape
 
-from bot.db.models import Package, FAQ, Document, Service
+from bot.db.models import Package, FAQ, Document, Service, User, Order, Invoice
 from bot.keyboards.admin import admin_main_kb, packages_admin_kb, package_edit_kb
 from bot.middlewares.auth import AdminOnlyMiddleware
 from bot.services.settings_service import SettingsService
@@ -528,22 +529,140 @@ async def toggle_doc(callback: CallbackQuery, session: AsyncSession) -> None:
 
 
 @router.callback_query(F.data == "admin:customers")
-async def customers_stub(callback: CallbackQuery) -> None:
+async def customers_list(callback: CallbackQuery, session: AsyncSession) -> None:
+    result = await session.execute(
+        select(User).order_by(User.created_at.desc()).limit(20)
+    )
+    users = list(result.scalars().all())
+    builder = InlineKeyboardBuilder()
+    lines = ["<b>Customer Records</b>", ""]
+    for user in users:
+        order_count = await session.scalar(
+            select(sqlfunc.count(Order.id)).where(Order.user_id == user.id)
+        ) or 0
+        label = f"@{user.username}" if user.username else str(user.telegram_id)
+        lines.append(f"• {escape(str(label))} — {order_count} orders")
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{str(label)[:30]} · {order_count}",
+                callback_data=f"admin_customer:{user.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
-        "<b>Customer Records</b>\n\nCustomer list is available via order detail views.",
-        reply_markup=admin_main_kb(),
+        "\n".join(lines) if users else "<b>Customer Records</b>\n\nNo customers yet.",
+        reply_markup=builder.as_markup(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_customer:"))
+async def customer_detail(callback: CallbackQuery, session: AsyncSession) -> None:
+    user_id = int(callback.data.split(":")[1])
+    user = await session.get(User, user_id)
+    if user is None:
+        await callback.answer("Customer not found.", show_alert=True)
+        return
+    orders_result = await session.execute(
+        select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc()).limit(10)
+    )
+    orders = list(orders_result.scalars().all())
+    name = escape(" ".join(part for part in (user.first_name, user.last_name) if part) or "—")
+    username = f"@{escape(user.username)}" if user.username else "Not set"
+    lines = [
+        f"<b>Customer {user.id}</b>",
+        "",
+        f"Name: {name}",
+        f"Username: {username}",
+        f"Telegram ID: <code>{user.telegram_id}</code>",
+        f"Joined: {user.created_at.strftime('%Y-%m-%d') if user.created_at else '—'}",
+        f"Orders shown: {len(orders)}",
+        "",
+        "<b>Recent orders</b>",
+    ]
+    for order in orders:
+        lines.append(
+            f"• <code>{escape(order.reference)}</code> · {order.total_sol:g} SOL · "
+            f"{escape(order.status.value.replace('_', ' ').title())}"
+        )
+    builder = InlineKeyboardBuilder()
+    for order in orders[:8]:
+        builder.row(
+            InlineKeyboardButton(
+                text=f"Open {order.reference}",
+                callback_data=f"admin_order:{order.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="« Customers", callback_data="admin:customers"))
+    await callback.message.edit_text(
+        "\n".join(lines),
+        reply_markup=builder.as_markup(),
         parse_mode="HTML",
     )
     await callback.answer()
 
 
 @router.callback_query(F.data == "admin:invoices")
-async def invoices_stub(callback: CallbackQuery) -> None:
+async def invoices_list(callback: CallbackQuery, session: AsyncSession) -> None:
+    result = await session.execute(
+        select(Invoice)
+        .options(selectinload(Invoice.order).selectinload(Order.user))
+        .order_by(Invoice.issued_at.desc())
+        .limit(20)
+    )
+    invoices = list(result.scalars().all())
+    builder = InlineKeyboardBuilder()
+    lines = ["<b>Manage Invoices</b>", ""]
+    for invoice in invoices:
+        lines.append(
+            f"• <code>{escape(invoice.reference)}</code> · {invoice.amount_sol:g} SOL · "
+            f"{escape(invoice.status.value.replace('_', ' ').title())}"
+        )
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{invoice.reference} · {invoice.amount_sol:g} SOL",
+                callback_data=f"admin_invoice:{invoice.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
     await callback.message.edit_text(
-        "<b>Manage Invoices</b>\n\nInvoices are linked 1:1 with orders. Open any order and use View Invoice.",
-        reply_markup=admin_main_kb(),
+        "\n".join(lines) if invoices else "<b>Manage Invoices</b>\n\nNo invoices yet.",
+        reply_markup=builder.as_markup(),
         parse_mode="HTML",
     )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_invoice:"))
+async def invoice_detail(callback: CallbackQuery, session: AsyncSession) -> None:
+    invoice_id = int(callback.data.split(":")[1])
+    result = await session.execute(
+        select(Invoice)
+        .where(Invoice.id == invoice_id)
+        .options(selectinload(Invoice.order).selectinload(Order.user))
+    )
+    invoice = result.scalar_one_or_none()
+    if invoice is None:
+        await callback.answer("Invoice not found.", show_alert=True)
+        return
+    order = invoice.order
+    user = order.user
+    text = (
+        f"<b>Invoice {escape(invoice.reference)}</b>\n\n"
+        f"Order: <code>{escape(order.reference)}</code>\n"
+        f"Customer: @{escape(str(user.username or user.telegram_id))}\n"
+        f"Project: {escape(order.project_name[:100])}\n"
+        f"Amount: <b>{invoice.amount_sol:g} SOL</b>\n"
+        f"Payment status: {escape(invoice.status.value.replace('_', ' ').title())}\n"
+        f"Wallet: <code>{escape(invoice.payment_wallet)}</code>\n"
+        f"Issued: {invoice.issued_at.strftime('%Y-%m-%d %H:%M UTC') if invoice.issued_at else '—'}\n"
+        f"Paid at: {invoice.paid_at.strftime('%Y-%m-%d %H:%M UTC') if invoice.paid_at else '—'}"
+    )
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="Open Order", callback_data=f"admin_order:{order.id}"))
+    builder.row(InlineKeyboardButton(text="« Invoices", callback_data="admin:invoices"))
+    await callback.message.edit_text(text, reply_markup=builder.as_markup(), parse_mode="HTML")
     await callback.answer()
 
 
