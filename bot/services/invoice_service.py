@@ -141,19 +141,22 @@ class InvoiceService:
         story.append(Paragraph("PROMOTION. VISIBILITY. EXPOSURE.", subtitle))
         story.append(Spacer(1, 8))
 
+        def pdf_value(value: object) -> Paragraph:
+            return Paragraph(escape(str(value)), body)
+
         data = [
-            ["Invoice", invoice.reference],
-            ["Order", order.reference],
-            ["Date", invoice.issued_at.strftime("%Y-%m-%d %H:%M UTC") if invoice.issued_at else "—"],
-            ["Customer", f"@{order.contact_username or order.user.username or order.user.telegram_id}"],
-            ["Project", order.project_name],
-            ["Ticker", f"${order.token_ticker}"],
-            ["Service", order.service_name_snapshot or "—"],
-            ["Package", order.package_name_snapshot or "—"],
-            ["Package Details", order.package_inclusions_snapshot or "See package details"],
-            ["Amount Due", f"{order.total_sol:g} SOL"],
-            ["Payment Wallet", invoice.payment_wallet],
-            ["Status", invoice.status.value.replace("_", " ").title()],
+            ["Invoice", pdf_value(invoice.reference)],
+            ["Order", pdf_value(order.reference)],
+            ["Date", pdf_value(invoice.issued_at.strftime("%Y-%m-%d %H:%M UTC") if invoice.issued_at else "—")],
+            ["Customer", pdf_value(f"@{order.contact_username or order.user.username or order.user.telegram_id}")],
+            ["Project", pdf_value(order.project_name)],
+            ["Ticker", pdf_value(f"\${order.token_ticker}")],
+            ["Service", pdf_value(order.service_name_snapshot or "—")],
+            ["Package", pdf_value(order.package_name_snapshot or "—")],
+            ["Package Details", pdf_value(order.package_inclusions_snapshot or "See package details")],
+            ["Amount Due", pdf_value(f"{order.total_sol:g} SOL")],
+            ["Payment Wallet", pdf_value(invoice.payment_wallet)],
+            ["Status", pdf_value(invoice.status.value.replace("_", " ").title())],
         ]
 
         table = Table(data, colWidths=[45 * mm, 120 * mm])
