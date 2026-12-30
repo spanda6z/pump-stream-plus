@@ -454,6 +454,7 @@ async def manage_documents(callback: CallbackQuery, session: AsyncSession) -> No
 
 @router.callback_query(F.data == "admin:upload_doc")
 async def upload_doc_start(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
     await state.set_state(AdminStates.uploading_document)
     await callback.message.edit_text(
         "Send a PDF document now.\nYou can also send a caption as the document title."
