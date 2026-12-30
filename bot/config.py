@@ -38,6 +38,14 @@ class Settings(BaseSettings):
     webhook_path: str = Field(default="/webhook")
     webhook_secret: str = Field(default="")
 
+    @field_validator("database_url")
+    @classmethod
+    def use_asyncpg_driver(cls, v: str) -> str:
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix):]
+        return v
+
     @field_validator("admin_ids", mode="before")
     @classmethod
     def parse_admin_ids(cls, v: str | int | List[int]) -> str:
