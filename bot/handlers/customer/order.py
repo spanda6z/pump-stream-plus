@@ -2,6 +2,7 @@
 
 from html import escape
 from typing import Optional
+from uuid import uuid4
 
 from aiogram import Router, F, Bot
 from aiogram.types import Message, CallbackQuery
@@ -31,6 +32,7 @@ router = Router(name="order")
 @router.callback_query(F.data == "menu:order")
 async def start_order(callback: CallbackQuery, session: AsyncSession, state: FSMContext) -> None:
     await state.clear()
+    await state.update_data(submission_key=uuid4().hex)
     result = await session.execute(
         select(Service).where(Service.is_active.is_(True)).order_by(Service.sort_order)
     )
@@ -250,7 +252,7 @@ async def confirm_order(
     bot: Bot,
 ) -> None:
     data = await state.get_data()
-    required = ["package_id", "project_name", "token_ticker", "pump_fun_url", "price_sol"]
+    required = ["package_id", "project_name", "token_ticker", "pump_fun_url", "submission_key"]
     if not all(k in data for k in required):
         await callback.answer("Order data incomplete. Please start again.", show_alert=True)
         await state.clear()
@@ -279,7 +281,7 @@ async def confirm_order(
         return
 
     try:
-        order = await order_svc.create_order(
+        order, created = await order_svc.create_order(
             user=user,
             package=package,
             project_name=data["project_name"],
@@ -287,6 +289,7 @@ async def confirm_order(
             pump_fun_url=data["pump_fun_url"],
             contact_username=data.get("contact_username"),
             extra_data=data.get("extra_data"),
+            submission_key=data["submission_key"],
         )
     except ValueError:
         await session.rollback()
@@ -327,6 +330,9 @@ async def confirm_order(
     )
     await state.clear()
     await callback.answer()
+
+    if not created:
+        return
 
     customer_contact = order.contact_username or callback.from_user.username or "—"
     admin_text = (
