@@ -26,6 +26,13 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("invoices", tables)
                 self.assertIn("announcements", tables)
                 self.assertIn("banners", tables)
+                banner_indexes = await connection.run_sync(
+                    lambda sync_connection: inspect(sync_connection).get_indexes("banners")
+                )
+                self.assertTrue(
+                    any(index["name"] == "uq_banners_single_active" and index["unique"]
+                        for index in banner_indexes)
+                )
 
                 columns = await connection.run_sync(
                     lambda sync_connection: {
