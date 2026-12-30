@@ -54,3 +54,5 @@ class AdminStates(StatesGroup):
     # Announcements
     adding_announcement_title = State()
     adding_announcement_body = State()
+    editing_announcement_title = State()
+    editing_announcement_body = State()
