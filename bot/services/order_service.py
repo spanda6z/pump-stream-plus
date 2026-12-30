@@ -1,12 +1,14 @@
 """Order creation, reference generation, and status management."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional
+from uuid import uuid4
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.exc import IntegrityError
 
 from bot.db.models import (
     Order,
@@ -55,14 +57,6 @@ class OrderService:
         await self.session.flush()
         return user
 
-    async def generate_reference(self) -> str:
-        settings = SettingsService(self.session)
-        prefix = await settings.get_invoice_prefix()
-        result = await self.session.execute(select(func.count(Order.id)))
-        count = result.scalar() or 0
-        next_num = count + 1
-        return f"{prefix}-{next_num:06d}"
-
     async def create_order(
         self,
         user: User,
@@ -72,30 +66,90 @@ class OrderService:
         pump_fun_url: str,
         contact_username: Optional[str],
         extra_data: Optional[str],
-        total_sol: Decimal,
-    ) -> Order:
-        reference = await self.generate_reference()
+        submission_key: str,
+        expected_price: Decimal,
+    ) -> tuple[Order, bool]:
+        existing = await self.session.scalar(
+            select(Order).where(Order.submission_key == submission_key)
+        )
+        if existing is not None:
+            if existing.user_id != user.id:
+                raise ValueError("Order submission key does not belong to this customer.")
+            return existing, False
+
+        # Lock and refresh the catalogue row at confirmation time. The price and
+        # availability must come from the database, not an earlier FSM selection.
+        package_result = await self.session.execute(
+            select(Package)
+            .where(Package.id == package.id)
+            .options(selectinload(Package.service))
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        package = package_result.scalar_one_or_none()
+        if (
+            package is None
+            or not package.is_active
+            or package.service is None
+            or not package.service.is_active
+        ):
+            raise ValueError("This package or service is no longer available.")
+        if package.price_sol != expected_price:
+            raise ValueError("The package price has changed. Please restart your order and review the updated price.")
+
+        # Recheck after the package lock so concurrent duplicate callbacks
+        # serialize before attempting the unique submission key.
+        existing = await self.session.scalar(
+            select(Order).where(Order.submission_key == submission_key)
+        )
+        if existing is not None:
+            if existing.user_id != user.id:
+                raise ValueError("Order submission key does not belong to this customer.")
+            return existing, False
+
+        settings = SettingsService(self.session)
+        prefix = await settings.get_invoice_prefix()
         order = Order(
-            reference=reference,
+            # Temporary unique value avoids collisions when two customers order concurrently.
+            reference=f"T-{uuid4().hex[:24]}",
             user_id=user.id,
             package_id=package.id,
+            submission_key=submission_key,
+            service_code_snapshot=package.service.code if package.service else "",
+            service_name_snapshot=package.service.name if package.service else "Service",
+            package_code_snapshot=package.code,
+            package_name_snapshot=package.name,
+            package_inclusions_snapshot=package.inclusions,
+            package_duration_snapshot=package.duration_or_qty,
             project_name=project_name,
             token_ticker=token_ticker.upper(),
             pump_fun_url=pump_fun_url,
             contact_username=contact_username,
             extra_data=extra_data,
-            status=OrderStatus.AWAITING_PAYMENT,
+            status=OrderStatus.ORDER_RECORDED,
             payment_status=PaymentStatus.AWAITING_PAYMENT,
-            total_sol=total_sol,
+            total_sol=package.price_sol,
         )
-        self.session.add(order)
+        try:
+            async with self.session.begin_nested():
+                self.session.add(order)
+                await self.session.flush()
+        except IntegrityError:
+            existing = await self.session.scalar(
+                select(Order).where(Order.submission_key == submission_key)
+            )
+            if existing is not None and existing.user_id == user.id:
+                return existing, False
+            raise
+
+        order.reference = f"{prefix}-{order.id:06d}"
         await self.session.flush()
 
         self.session.add(
             OrderStatusHistory(
                 order_id=order.id,
                 previous_status=None,
-                new_status=OrderStatus.AWAITING_PAYMENT.value,
+                new_status=OrderStatus.ORDER_RECORDED.value,
                 admin_telegram_id=None,
                 note="Order created",
             )
@@ -110,7 +164,7 @@ class OrderService:
             )
         )
         await self.session.flush()
-        return order
+        return order, True
 
     async def get_user_orders(self, telegram_id: int) -> List[Order]:
         result = await self.session.execute(
@@ -157,6 +211,8 @@ class OrderService:
         note: Optional[str] = None,
     ) -> None:
         prev = order.status.value
+        if order.status == new_status:
+            return
         order.status = new_status
         self.session.add(
             OrderStatusHistory(
@@ -177,11 +233,16 @@ class OrderService:
         note: Optional[str] = None,
     ) -> None:
         prev = order.payment_status.value
+        if order.payment_status == new_status:
+            return
         order.payment_status = new_status
         if order.invoice:
             order.invoice.status = new_status
-            if new_status == PaymentStatus.PAYMENT_CONFIRMED:
-                order.invoice.paid_at = datetime.utcnow()
+            order.invoice.paid_at = (
+                datetime.now(timezone.utc)
+                if new_status == PaymentStatus.PAYMENT_CONFIRMED
+                else None
+            )
         self.session.add(
             PaymentStatusHistory(
                 order_id=order.id,
@@ -191,10 +252,8 @@ class OrderService:
                 note=note,
             )
         )
-        if new_status == PaymentStatus.PAYMENT_CONFIRMED and order.status == OrderStatus.AWAITING_PAYMENT:
-            await self.update_order_status(
-                order, OrderStatus.PAYMENT_CONFIRMED, admin_telegram_id, "Payment confirmed"
-            )
+        # Payment and fulfilment are independent workflows. Confirming funds
+        # must not silently advance the order/fulfilment status.
         await self.session.flush()
 
     async def get_dashboard_stats(self) -> dict:
@@ -214,11 +273,31 @@ class OrderService:
                 Order.payment_status == PaymentStatus.PAYMENT_CONFIRMED
             )
         ) or 0
+        recorded = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.ORDER_RECORDED)
+        ) or 0
+        awaiting_confirmation = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.AWAITING_CONFIRMATION)
+        ) or 0
+        ready = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.READY_FOR_ADMIN_HANDLING)
+        ) or 0
+        in_progress = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.IN_PROGRESS)
+        ) or 0
+        completed = await self.session.scalar(
+            select(func.count(Order.id)).where(Order.status == OrderStatus.COMPLETED)
+        ) or 0
         cancelled = await self.session.scalar(
             select(func.count(Order.id)).where(Order.status == OrderStatus.CANCELLED)
         ) or 0
         return {
             "total": total,
+            "recorded": recorded,
+            "awaiting_confirmation": awaiting_confirmation,
+            "ready_for_admin_handling": ready,
+            "in_progress": in_progress,
+            "completed": completed,
             "awaiting_payment": awaiting,
             "under_review": under_review,
             "confirmed": confirmed,

@@ -1,6 +1,7 @@
 """Admin order & payment status management."""
 
 from aiogram import Router, F, Bot
+from html import escape
 from aiogram.types import CallbackQuery, Message
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,24 +47,23 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
         await callback.answer("Order not found.", show_alert=True)
         return
 
-    pkg = order.package
     user = order.user
     text = (
-        f"<b>Order {order.reference}</b>\n\n"
-        f"Service: {pkg.service.name if pkg and pkg.service else '—'}\n"
-        f"Package: {pkg.name if pkg else '—'} · {order.total_sol:g} SOL\n"
-        f"Project: {order.project_name} (${order.token_ticker})\n"
-        f"URL: {order.pump_fun_url}\n"
-        f"Contact: @{order.contact_username or (user.username if user else '—')}\n"
+        f"<b>Order {escape(order.reference)}</b>\n\n"
+        f"Service: {escape(order.service_name_snapshot or '—')}\n"
+        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\n"
+        f"Project: {escape(order.project_name[:100])} (${escape(order.token_ticker)})\n"
+        f"URL: {escape(order.pump_fun_url[:80])}\n"
+        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\n"
         f"Telegram ID: {user.telegram_id if user else '—'}\n\n"
-        f"Order status: {order.status.value}\n"
-        f"Payment status: {order.payment_status.value}\n"
+        f"Order status: {escape(order.status.value)}\n"
+        f"Payment status: {escape(order.payment_status.value)}\n"
         f"Created: {order.created_at.strftime('%Y-%m-%d %H:%M') if order.created_at else '—'}"
     )
     if order.extra_data:
-        text += f"\n\nCustomer notes:\n{order.extra_data}"
+        text += f"\n\nCustomer notes:\n{escape(order.extra_data[:200])}"
     if order.notes:
-        text += f"\n\n<b>Internal notes:</b>\n{order.notes}"
+        text += f"\n\n<b>Internal notes:</b>\n{escape(order.notes[:200])}"
 
     await callback.message.edit_text(
         text,
@@ -108,7 +108,7 @@ async def set_order_status(
         try:
             await bot.send_message(
                 order.user.telegram_id,
-                f"Update for order <code>{order.reference}</code>\n"
+                f"Update for order <code>{escape(order.reference)}</code>\n"
                 f"New status: <b>{new_status.value.replace('_', ' ').title()}</b>",
                 parse_mode="HTML",
             )
@@ -185,14 +185,13 @@ async def search_order(message: Message, session: AsyncSession, state: FSMContex
     if not order:
         await message.answer("Order not found.", reply_markup=admin_main_kb())
         return
-    pkg = order.package
     user = order.user
     text = (
-        f"<b>Order {order.reference}</b>\n\n"
-        f"Service: {pkg.service.name if pkg and pkg.service else '—'}\n"
-        f"Package: {pkg.name if pkg else '—'} · {order.total_sol:g} SOL\n"
-        f"Project: {order.project_name} (${order.token_ticker})\n"
-        f"Contact: @{order.contact_username or (user.username if user else '—')}\n"
+        f"<b>Order {escape(order.reference)}</b>\n\n"
+        f"Service: {escape(order.service_name_snapshot or '—')}\n"
+        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\n"
+        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\n"
+        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\n"
         f"Order status: {order.status.value}\n"
         f"Payment status: {order.payment_status.value}"
     )
@@ -209,7 +208,7 @@ async def admin_view_invoice(callback: CallbackQuery, session: AsyncSession) -> 
         return
     inv_svc = InvoiceService(session)
     text = inv_svc.format_invoice_message(order, order.invoice)
-    await callback.message.answer(text, parse_mode="Markdown")
+    await callback.message.answer(text, parse_mode="HTML")
     await callback.answer()
 
 

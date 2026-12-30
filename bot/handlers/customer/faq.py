@@ -1,5 +1,7 @@
 """FAQ system."""
 
+from html import escape
+
 from aiogram import Router, F
 from aiogram.types import CallbackQuery
 from sqlalchemy import select
@@ -48,7 +50,7 @@ async def faq_detail(callback: CallbackQuery, session: AsyncSession) -> None:
     )
     faqs = list(all_faqs.scalars().all())
 
-    text = f"<b>{faq.question}</b>\n\n{faq.answer}"
+    text = f"<b>{escape(faq.question)}</b>\n\n{escape(faq.answer)}"
     await callback.message.edit_text(
         text,
         reply_markup=faq_list_kb(faqs),

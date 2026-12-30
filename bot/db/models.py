@@ -12,11 +12,13 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Integer,
+    Index,
     Numeric,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -24,11 +26,18 @@ from bot.db.base import Base
 
 
 class OrderStatus(str, PyEnum):
+    # Current order/fulfilment lifecycle.
+    ORDER_RECORDED = "order_recorded"
+    AWAITING_CONFIRMATION = "awaiting_confirmation"
+    READY_FOR_ADMIN_HANDLING = "ready_for_admin_handling"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+    # Legacy values retained so existing database rows remain readable.
     AWAITING_PAYMENT = "awaiting_payment"
     PAYMENT_UNDER_REVIEW = "payment_under_review"
     PAYMENT_CONFIRMED = "payment_confirmed"
-    ORDER_RECORDED = "order_recorded"
-    CANCELLED = "cancelled"
 
 
 class PaymentStatus(str, PyEnum):
@@ -99,6 +108,15 @@ class Order(Base):
     reference: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     package_id: Mapped[int] = mapped_column(ForeignKey("packages.id"), nullable=False)
+    submission_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, unique=True, index=True)
+
+    # Immutable catalogue snapshot captured when the order is created.
+    service_code_snapshot: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    service_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    package_code_snapshot: Mapped[str] = mapped_column(String(50), nullable=False, default="")
+    package_name_snapshot: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    package_inclusions_snapshot: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    package_duration_snapshot: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
     project_name: Mapped[str] = mapped_column(String(255), nullable=False)
     token_ticker: Mapped[str] = mapped_column(String(50), nullable=False)
@@ -108,7 +126,7 @@ class Order(Base):
 
     status: Mapped[OrderStatus] = mapped_column(
         Enum(OrderStatus, name="order_status", values_callable=lambda x: [e.value for e in x]),
-        default=OrderStatus.AWAITING_PAYMENT,
+        default=OrderStatus.ORDER_RECORDED,
         nullable=False,
     )
     payment_status: Mapped[PaymentStatus] = mapped_column(
@@ -232,6 +250,45 @@ class Broadcast(Base):
     recipients_count: Mapped[int] = mapped_column(Integer, default=0)
     success_count: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Announcement(Base):
+    __tablename__ = "announcements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    is_published: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class Banner(Base):
+    __tablename__ = "banners"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    caption: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    file_id: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        Index(
+            "uq_banners_single_active",
+            "is_active",
+            unique=True,
+            postgresql_where=text("is_active IS TRUE"),
+        ),
+    )
 
 
 class BotSetting(Base):

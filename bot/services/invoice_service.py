@@ -1,6 +1,7 @@
 """Invoice generation (message + optional PDF)."""
 
 from decimal import Decimal
+from html import escape
 from io import BytesIO
 from typing import Optional
 
@@ -9,6 +10,8 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.db.models import Invoice, Order, PaymentStatus
@@ -20,10 +23,14 @@ class InvoiceService:
         self.session = session
 
     async def create_invoice(self, order: Order) -> Invoice:
+        existing = await self.session.scalar(
+            select(Invoice).where(Invoice.order_id == order.id)
+        )
+        if existing:
+            return existing
+
         settings = SettingsService(self.session)
         wallet = await settings.get_payment_wallet()
-        prefix = await settings.get_invoice_prefix()
-
         inv_ref = f"INV-{order.reference}"
 
         invoice = Invoice(
@@ -33,16 +40,40 @@ class InvoiceService:
             payment_wallet=wallet or "NOT CONFIGURED — contact support",
             status=PaymentStatus.AWAITING_PAYMENT,
         )
-        self.session.add(invoice)
-        await self.session.flush()
-        return invoice
+        # A savepoint keeps the caller's transaction usable if another request
+        # creates the invoice for this order at the same time.
+        try:
+            async with self.session.begin_nested():
+                self.session.add(invoice)
+                await self.session.flush()
+            return invoice
+        except IntegrityError:
+            existing = await self.session.scalar(
+                select(Invoice).where(Invoice.order_id == order.id)
+            )
+            if existing is not None:
+                return existing
+            raise
 
     def format_invoice_message(self, order: Order, invoice: Invoice) -> str:
-        pkg = order.package
-        service_name = pkg.service.name if pkg and pkg.service else "—"
-        package_name = pkg.name if pkg else "—"
-        inclusions = pkg.inclusions or "See package details"
+        service_name = order.service_name_snapshot or "—"
+        package_name = order.package_name_snapshot or "—"
+        inclusions = order.package_inclusions_snapshot or "See package details"
         wallet = invoice.payment_wallet
+
+        payment_lines = (
+            [
+                "Payment wallet is not configured. Do not send funds yet.",
+                "Contact Admin Support with your order reference.",
+            ]
+            if not wallet or wallet.startswith("NOT CONFIGURED")
+            else [
+                "Send the exact amount to the wallet below.",
+                "After payment, contact Admin Support with your order reference if you need assistance.",
+                "",
+                f"Wallet: <code>{escape(wallet)}</code>",
+            ]
+        )
 
         lines = [
             "━━━━━━━━━━━━━━━━━━━━",
@@ -53,21 +84,18 @@ class InvoiceService:
             f"Order:    {order.reference}",
             f"Date:     {invoice.issued_at.strftime('%Y-%m-%d %H:%M UTC') if invoice.issued_at else '—'}",
             "",
-            f"Customer: @{order.contact_username or order.user.username or order.user.telegram_id}",
-            f"Project:  {order.project_name}",
-            f"Ticker:   ${order.token_ticker}",
+            f"Customer: @{escape(str(order.contact_username or order.user.username or order.user.telegram_id))}",
+            f"Project:  {escape(order.project_name[:100])}",
+            f"Ticker:   ${escape(order.token_ticker)}",
             "",
-            f"Service:  {service_name}",
-            f"Package:  {package_name}",
-            f"Includes: {inclusions}",
+            f"Service:  {escape(service_name[:80])}",
+            f"Package:  {escape(package_name[:80])}",
+            f"Includes: {escape(inclusions[:250])}",
             "",
             f"Amount Due:  {order.total_sol:g} SOL",
             "",
             "PAYMENT INSTRUCTIONS",
-            "Send the exact amount to the wallet below.",
-            "After payment, reply to this chat or contact support with your transaction signature.",
-            "",
-            f"Wallet: `{wallet}`",
+            *payment_lines,
             "",
             f"Status: {invoice.status.value.replace('_', ' ').title()}",
             "",
@@ -120,8 +148,9 @@ class InvoiceService:
             ["Customer", f"@{order.contact_username or order.user.username or order.user.telegram_id}"],
             ["Project", order.project_name],
             ["Ticker", f"${order.token_ticker}"],
-            ["Service", order.package.service.name if order.package and order.package.service else "—"],
-            ["Package", order.package.name if order.package else "—"],
+            ["Service", order.service_name_snapshot or "—"],
+            ["Package", order.package_name_snapshot or "—"],
+            ["Package Details", order.package_inclusions_snapshot or "See package details"],
             ["Amount Due", f"{order.total_sol:g} SOL"],
             ["Payment Wallet", invoice.payment_wallet],
             ["Status", invoice.status.value.replace("_", " ").title()],
@@ -148,13 +177,13 @@ class InvoiceService:
         )
         story.append(table)
         story.append(Spacer(1, 16))
-        story.append(
-            Paragraph(
-                "Payment is confirmed manually by the Pump Stream administration team. "
-                "Do not rely on automated on-chain verification.",
-                body,
-            )
+        payment_note = (
+            "The payment wallet is not configured. Do not send funds. Contact Admin Support before paying."
+            if not invoice.payment_wallet or invoice.payment_wallet.startswith("NOT CONFIGURED")
+            else "Payment is confirmed manually by the Pump Stream administration team. "
+            "Do not rely on automated on-chain verification."
         )
+        story.append(Paragraph(payment_note, body))
         story.append(Spacer(1, 8))
         story.append(Paragraph("Thank you for choosing Pump Stream.", body))
 

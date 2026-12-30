@@ -23,10 +23,17 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     )
     builder.row(
         InlineKeyboardButton(text="📋  My Orders", callback_data="menu:my_orders"),
+        InlineKeyboardButton(text="🧭  Our Services", callback_data="menu:services"),
+    )
+    builder.row(
+        InlineKeyboardButton(text="👤  My Account", callback_data="menu:account"),
         InlineKeyboardButton(text="💬  Support", callback_data="menu:support"),
     )
     builder.row(
+        InlineKeyboardButton(text="📣  Announcements", callback_data="menu:announcements"),
         InlineKeyboardButton(text="❓  FAQ", callback_data="menu:faq"),
+    )
+    builder.row(
         InlineKeyboardButton(text="📄  Documents", callback_data="menu:documents"),
     )
     return builder.as_markup()
@@ -82,17 +89,20 @@ def order_review_kb() -> InlineKeyboardMarkup:
 def my_orders_kb(orders: List[Order]) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     status_icon = {
-        "awaiting_payment": "⏳",
-        "payment_under_review": "🔎",
-        "payment_confirmed": "✅",
+        "order_recorded": "📝",
+        "awaiting_confirmation": "⏳",
+        "ready_for_admin_handling": "📌",
+        "in_progress": "🔄",
+        "completed": "✅",
+        "cancelled": "✕",
     }
-    for o in orders[:20]:
-        icon = status_icon.get(o.payment_status.value, "•")
-        status = o.payment_status.value.replace("_", " ").title()
+    for order in orders[:20]:
+        icon = status_icon.get(order.status.value, "•")
+        status = order.status.value.replace("_", " ").title()
         builder.row(
             InlineKeyboardButton(
-                text=f"{icon}  {o.reference}  ·  {status}",
-                callback_data=f"myorder:{o.id}",
+                text=f"{icon}  {order.reference}  ·  {status}",
+                callback_data=f"myorder:{order.id}",
             )
         )
     builder.row(
@@ -181,4 +191,18 @@ def cancel_kb() -> InlineKeyboardMarkup:
     builder.row(
         InlineKeyboardButton(text="✕  Cancel", callback_data="order:cancel")
     )
+    return builder.as_markup()
+
+
+def announcements_kb(announcements) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    for announcement in announcements:
+        title = announcement.title[:55] + ("…" if len(announcement.title) > 55 else "")
+        builder.row(
+            InlineKeyboardButton(
+                text=f"📣  {title}",
+                callback_data=f"announcement:{announcement.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="«  Main Menu", callback_data="menu:main"))
     return builder.as_markup()

@@ -7,6 +7,15 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot.db.models import Order, Package, OrderStatus, PaymentStatus
 
+ADMIN_ORDER_STATUSES = (
+    OrderStatus.ORDER_RECORDED,
+    OrderStatus.AWAITING_CONFIRMATION,
+    OrderStatus.READY_FOR_ADMIN_HANDLING,
+    OrderStatus.IN_PROGRESS,
+    OrderStatus.COMPLETED,
+    OrderStatus.CANCELLED,
+)
+
 
 def admin_main_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
@@ -15,9 +24,12 @@ def admin_main_kb() -> InlineKeyboardMarkup:
     builder.row(InlineKeyboardButton(text="Customer Records", callback_data="admin:customers"))
     builder.row(InlineKeyboardButton(text="Manage Invoices", callback_data="admin:invoices"))
     builder.row(InlineKeyboardButton(text="Update Payment Status", callback_data="admin:payments"))
+    builder.row(InlineKeyboardButton(text="Manage Services", callback_data="admin:services"))
     builder.row(InlineKeyboardButton(text="Manage Packages", callback_data="admin:packages"))
     builder.row(InlineKeyboardButton(text="Manage Documents", callback_data="admin:documents"))
     builder.row(InlineKeyboardButton(text="Manage FAQs", callback_data="admin:faqs"))
+    builder.row(InlineKeyboardButton(text="Manage Announcements", callback_data="admin:announcements"))
+    builder.row(InlineKeyboardButton(text="Manage Welcome Banners", callback_data="admin:banners"))
     builder.row(InlineKeyboardButton(text="Broadcast Messages", callback_data="admin:broadcast"))
     builder.row(InlineKeyboardButton(text="Bot Settings", callback_data="admin:settings"))
     builder.row(InlineKeyboardButton(text="« Exit Admin", callback_data="menu:main"))
@@ -52,7 +64,7 @@ def admin_order_actions_kb(order_id: int) -> InlineKeyboardMarkup:
         InlineKeyboardButton(text="Update Payment", callback_data=f"admin_pay:{order_id}"),
     )
     builder.row(InlineKeyboardButton(text="Add Internal Note", callback_data=f"admin_note:{order_id}"))
-    builder.row(InlineKeyboardButton(text="View Invoice", callback_data=f"admin_invoice:{order_id}"))
+    builder.row(InlineKeyboardButton(text="View Invoice", callback_data=f"admin_invoice_order:{order_id}"))
     builder.row(InlineKeyboardButton(text="« Orders", callback_data="admin:orders"))
     return builder.as_markup()
 
@@ -84,7 +96,7 @@ def payment_status_kb(order_id: int) -> InlineKeyboardMarkup:
 
 def order_status_kb(order_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for s in OrderStatus:
+    for s in ADMIN_ORDER_STATUSES:
         label = s.value.replace("_", " ").title()
         builder.row(
             InlineKeyboardButton(

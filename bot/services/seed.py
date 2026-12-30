@@ -42,18 +42,9 @@ async def seed_initial_data(session: AsyncSession) -> None:
             "code": "standard",
             "name": "Standard",
             "price_sol": Decimal("3"),
-            "inclusions": "30-second animated promotional video · 5 promotional posts · Posting interval every 2 hours (pending confirmation)",
+            "inclusions": "30-second animated promotional video · 5 promotional posts · One post every 2 hours (5 posts total)",
             "duration_or_qty": "30s video / 5 posts",
             "sort_order": 1,
-        },
-        {
-            "service_code": "takes",
-            "code": "premium",
-            "name": "Premium",
-            "price_sol": Decimal("5"),
-            "inclusions": "60-second animated promotional video · 10 promotional posts · Posting interval every 2 hours (pending confirmation)",
-            "duration_or_qty": "60s video / 10 posts",
-            "sort_order": 2,
         },
         {
             "service_code": "callouts",
@@ -145,6 +136,11 @@ async def seed_initial_data(session: AsyncSession) -> None:
         exists = await session.scalar(
             select(Package).where(Package.service_id == service.id, Package.code == p["code"])
         )
+        if exists and p["service_code"] == "takes" and p["code"] == "standard":
+            # Keep the confirmed five-post schedule accurate on existing installations.
+            exists.inclusions = p["inclusions"]
+            exists.duration_or_qty = p["duration_or_qty"]
+            exists.is_active = True
         if not exists:
             session.add(
                 Package(
@@ -158,6 +154,18 @@ async def seed_initial_data(session: AsyncSession) -> None:
                     sort_order=p["sort_order"],
                 )
             )
+
+    # A previously seeded, unapproved Takes Premium package must not remain purchasable.
+    takes_service = await session.scalar(select(Service).where(Service.code == "takes"))
+    if takes_service:
+        unapproved_premium = await session.scalar(
+            select(Package).where(
+                Package.service_id == takes_service.id,
+                Package.code == "premium",
+            )
+        )
+        if unapproved_premium:
+            unapproved_premium.is_active = False
 
     faqs = [
         {
@@ -195,7 +203,7 @@ async def seed_initial_data(session: AsyncSession) -> None:
             "answer": (
                 "After confirming your order you will receive an invoice containing the exact amount "
                 "in SOL and the official payment wallet address. Send the exact amount from a wallet "
-                "you control. Keep your transaction signature for reference."
+                "you control. Contact Admin Support with your order reference if you need help."
             ),
             "sort_order": 4,
         },
@@ -203,9 +211,9 @@ async def seed_initial_data(session: AsyncSession) -> None:
             "question": "How is my payment confirmed?",
             "answer": (
                 "Payment confirmation is performed manually by the Pump Stream administration team. "
-                "There is no automatic on-chain verification. After you send payment, contact support "
-                "or reply in the bot with your transaction signature. An administrator will review "
-                "and update the payment status."
+                "There is no automatic on-chain verification. After sending payment, contact Admin "
+                "Support with your order reference if you need assistance. An administrator will "
+                "review the payment manually and update its status."
             ),
             "sort_order": 5,
         },
@@ -241,5 +249,8 @@ async def seed_initial_data(session: AsyncSession) -> None:
         exists = await session.scalar(select(FAQ).where(FAQ.question == f["question"]))
         if not exists:
             session.add(FAQ(question=f["question"], answer=f["answer"], is_published=True, sort_order=f["sort_order"]))
+        elif f["question"] == "How is my payment confirmed?":
+            # Correct outdated payment instructions on existing installations too.
+            exists.answer = f["answer"]
 
     await session.commit()
