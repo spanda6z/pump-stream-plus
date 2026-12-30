@@ -3,7 +3,7 @@
 import os
 import unittest
 
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 from sqlalchemy.ext.asyncio import create_async_engine
 
 
@@ -29,6 +29,25 @@ class PostgreSQLSchemaTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("submission_key", columns)
                 self.assertIn("service_name_snapshot", columns)
                 self.assertIn("package_name_snapshot", columns)
+
+                indexes = await connection.run_sync(
+                    lambda sync_connection: inspect(sync_connection).get_indexes("orders")
+                )
+                submission_index = next(
+                    (index for index in indexes if index["name"] == "ix_orders_submission_key"),
+                    None,
+                )
+                self.assertIsNotNone(submission_index)
+                self.assertTrue(submission_index["unique"])
+
+                enum_result = await connection.execute(text(
+                    "SELECT e.enumlabel FROM pg_enum e "
+                    "JOIN pg_type t ON t.oid = e.enumtypid "
+                    "WHERE t.typname = 'order_status'"
+                ))
+                enum_values = {row[0] for row in enum_result.fetchall()}
+                self.assertIn("order_recorded", enum_values)
+                self.assertIn("ready_for_admin_handling", enum_values)
         finally:
             await engine.dispose()
 
