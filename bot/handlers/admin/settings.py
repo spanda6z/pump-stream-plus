@@ -85,7 +85,7 @@ async def manage_packages(callback: CallbackQuery, session: AsyncSession) -> Non
     )
     packages = list(result.scalars().all())
     await callback.message.edit_text(
-        "<b>Manage Packages</b>\n\nToggle or inspect packages. Prices can be adjusted in the database or via future admin forms.",
+        "<b>Manage Packages</b>\n\nSelect a package to edit name, price, inclusions, or active status.",
         reply_markup=packages_admin_kb(packages),
         parse_mode="HTML",
     )
@@ -93,6 +93,28 @@ async def manage_packages(callback: CallbackQuery, session: AsyncSession) -> Non
 
 
 @router.callback_query(F.data.startswith("admin_pkg:"))
+async def view_package(callback: CallbackQuery, session: AsyncSession) -> None:
+    from bot.keyboards.admin import package_edit_kb
+    pkg_id = int(callback.data.split(":")[1])
+    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    pkg = result.scalar_one_or_none()
+    if not pkg:
+        await callback.answer("Not found.", show_alert=True)
+        return
+    active = "Active" if pkg.is_active else "Inactive"
+    text = (
+        f"<b>Package: {pkg.name}</b>\n\n"
+        f"Code: <code>{pkg.code}</code>\n"
+        f"Price: <b>{pkg.price_sol:g} SOL</b>\n"
+        f"Duration/Qty: {pkg.duration_or_qty or '—'}\n"
+        f"Status: {active}\n\n"
+        f"<b>Inclusions:</b>\n{pkg.inclusions or '—'}"
+    )
+    await callback.message.edit_text(text, reply_markup=package_edit_kb(pkg.id), parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("pkg_toggle:"))
 async def toggle_package(callback: CallbackQuery, session: AsyncSession) -> None:
     pkg_id = int(callback.data.split(":")[1])
     result = await session.execute(select(Package).where(Package.id == pkg_id))
@@ -103,8 +125,126 @@ async def toggle_package(callback: CallbackQuery, session: AsyncSession) -> None
     pkg.is_active = not pkg.is_active
     await session.commit()
     await callback.answer(f"{'Enabled' if pkg.is_active else 'Disabled'} {pkg.name}")
-    callback.data = "admin:packages"
-    await manage_packages(callback, session)
+    callback.data = f"admin_pkg:{pkg_id}"
+    await view_package(callback, session)
+
+
+@router.callback_query(F.data.startswith("pkg_edit_name:"))
+async def edit_pkg_name_prompt(callback: CallbackQuery, state: FSMContext) -> None:
+    pkg_id = int(callback.data.split(":")[1])
+    await state.set_state(AdminStates.edit_pkg_name)
+    await state.update_data(edit_pkg_id=pkg_id)
+    await callback.message.edit_text("Send the new package name:")
+    await callback.answer()
+
+
+@router.message(AdminStates.edit_pkg_name)
+async def save_pkg_name(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    data = await state.get_data()
+    pkg_id = data.get("edit_pkg_id")
+    name = (message.text or "").strip()
+    if not name or len(name) > 200:
+        await message.answer("Invalid name. Try again.")
+        return
+    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    pkg = result.scalar_one_or_none()
+    if not pkg:
+        await message.answer("Package not found.")
+        await state.clear()
+        return
+    pkg.name = name
+    await session.commit()
+    await state.clear()
+    await message.answer(f"Package name updated to: <b>{name}</b>", parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("pkg_edit_price:"))
+async def edit_pkg_price_prompt(callback: CallbackQuery, state: FSMContext) -> None:
+    pkg_id = int(callback.data.split(":")[1])
+    await state.set_state(AdminStates.edit_pkg_price)
+    await state.update_data(edit_pkg_id=pkg_id)
+    await callback.message.edit_text("Send the new price in SOL (e.g. 3.5):")
+    await callback.answer()
+
+
+@router.message(AdminStates.edit_pkg_price)
+async def save_pkg_price(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    from decimal import Decimal, InvalidOperation
+    data = await state.get_data()
+    pkg_id = data.get("edit_pkg_id")
+    raw = (message.text or "").strip()
+    try:
+        price = Decimal(raw)
+        if price <= 0:
+            raise InvalidOperation
+    except Exception:
+        await message.answer("Invalid price. Send a positive number (e.g. 3 or 5.5).")
+        return
+    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    pkg = result.scalar_one_or_none()
+    if not pkg:
+        await message.answer("Package not found.")
+        await state.clear()
+        return
+    pkg.price_sol = price
+    await session.commit()
+    await state.clear()
+    await message.answer(f"Price updated to <b>{price:g} SOL</b>", parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("pkg_edit_inc:"))
+async def edit_pkg_inc_prompt(callback: CallbackQuery, state: FSMContext) -> None:
+    pkg_id = int(callback.data.split(":")[1])
+    await state.set_state(AdminStates.edit_pkg_inclusions)
+    await state.update_data(edit_pkg_id=pkg_id)
+    await callback.message.edit_text("Send the new inclusions text:")
+    await callback.answer()
+
+
+@router.message(AdminStates.edit_pkg_inclusions)
+async def save_pkg_inc(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    data = await state.get_data()
+    pkg_id = data.get("edit_pkg_id")
+    text = (message.text or "").strip()
+    if not text:
+        await message.answer("Inclusions cannot be empty.")
+        return
+    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    pkg = result.scalar_one_or_none()
+    if not pkg:
+        await message.answer("Package not found.")
+        await state.clear()
+        return
+    pkg.inclusions = text
+    await session.commit()
+    await state.clear()
+    await message.answer("Inclusions updated.")
+
+
+@router.callback_query(F.data.startswith("pkg_edit_dur:"))
+async def edit_pkg_dur_prompt(callback: CallbackQuery, state: FSMContext) -> None:
+    pkg_id = int(callback.data.split(":")[1])
+    await state.set_state(AdminStates.edit_pkg_duration)
+    await state.update_data(edit_pkg_id=pkg_id)
+    await callback.message.edit_text("Send the new duration/quantity label (e.g. 30s video / 5 posts):")
+    await callback.answer()
+
+
+@router.message(AdminStates.edit_pkg_duration)
+async def save_pkg_dur(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    data = await state.get_data()
+    pkg_id = data.get("edit_pkg_id")
+    text = (message.text or "").strip()
+    result = await session.execute(select(Package).where(Package.id == pkg_id))
+    pkg = result.scalar_one_or_none()
+    if not pkg:
+        await message.answer("Package not found.")
+        await state.clear()
+        return
+    pkg.duration_or_qty = text or None
+    await session.commit()
+    await state.clear()
+    await message.answer("Duration/qty updated.")
 
 
 @router.callback_query(F.data == "admin:faqs")
