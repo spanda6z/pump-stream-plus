@@ -156,7 +156,7 @@ async def save_pkg_name(message: Message, session: AsyncSession, state: FSMConte
     pkg.name = name
     await session.commit()
     await state.clear()
-    await message.answer(f"Package name updated to: <b>{name}</b>", parse_mode="HTML")
+    await message.answer(f"Package name updated to: <b>{escape(name)}</b>", parse_mode="HTML")
 
 
 @router.callback_query(F.data.startswith("pkg_edit_price:"))
