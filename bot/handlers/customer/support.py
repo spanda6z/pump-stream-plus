@@ -36,8 +36,8 @@ async def support_topic(callback: CallbackQuery, session: AsyncSession) -> None:
             "(visible under My Orders). Include any relevant details so we can help quickly."
         ),
         "payment": (
-            "For payment questions, reply with your order reference and transaction signature. "
-            "An administrator will review and update the payment status manually."
+            "For payment questions, contact Admin Support with your order reference. "
+            "An administrator will review the payment and update its status manually."
         ),
         "package": (
             "For package or pricing enquiries, open a chat with the official support account "
