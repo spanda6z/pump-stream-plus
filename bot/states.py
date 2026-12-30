@@ -10,7 +10,7 @@ class OrderStates(StatesGroup):
     entering_ticker = State()
     entering_pump_url = State()
     entering_contact = State()
-    entering_extra = State()  # service-specific
+    entering_extra = State()
     reviewing_order = State()
 
 
@@ -18,6 +18,10 @@ class AdminStates(StatesGroup):
     # Package management
     adding_package = State()
     editing_package = State()
+    edit_pkg_name = State()
+    edit_pkg_price = State()
+    edit_pkg_inclusions = State()
+    edit_pkg_duration = State()
 
     # FAQ
     adding_faq_question = State()
@@ -40,3 +44,4 @@ class AdminStates(StatesGroup):
     searching_order = State()
     updating_status = State()
     updating_payment = State()
+    adding_order_note = State()
