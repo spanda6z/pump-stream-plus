@@ -23,6 +23,11 @@ router.message.middleware(AdminOnlyMiddleware())
 router.callback_query.middleware(AdminOnlyMiddleware())
 
 
+def _escape_like_term(value: str) -> str:
+    """Escape user input for a SQL LIKE pattern using backslash as ESCAPE."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 @router.callback_query(F.data == "admin:settings")
 async def settings_menu(callback: CallbackQuery, session: AsyncSession) -> None:
     svc = SettingsService(session)
@@ -717,7 +722,7 @@ async def customer_search(message: Message, session: AsyncSession, state: FSMCon
             )
             users = list(result.scalars().all())
     else:
-        escaped_term = term.replace("%", "\\%").replace("_", "\\_")
+        escaped_term = _escape_like_term(term)
         result = await session.execute(
             query.where(
                 or_(
