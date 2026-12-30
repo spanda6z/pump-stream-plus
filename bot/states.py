@@ -32,6 +32,8 @@ class AdminStates(StatesGroup):
     adding_faq_question = State()
     adding_faq_answer = State()
     editing_faq = State()
+    editing_faq_question = State()
+    editing_faq_answer = State()
 
     # Documents
     uploading_document = State()
