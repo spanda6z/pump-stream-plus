@@ -6,6 +6,7 @@ from aiogram.types import Message, CallbackQuery
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from html import escape
 
 from bot.keyboards.customer import main_menu_kb
 from bot.services.order_service import OrderService
@@ -49,7 +50,7 @@ async def cmd_start(message: Message, session: AsyncSession, state: FSMContext) 
     if banner is not None:
         await message.answer_photo(
             banner.file_id,
-            caption=banner.caption or "PUMP STREAM — PROMOTION. VISIBILITY. EXPOSURE.",
+            caption=escape(banner.caption or "PUMP STREAM — PROMOTION. VISIBILITY. EXPOSURE."),
         )
     await message.answer(WELCOME, reply_markup=main_menu_kb(), parse_mode="HTML")
 
