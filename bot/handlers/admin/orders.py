@@ -1,6 +1,7 @@
 """Admin order & payment status management."""
 
 from aiogram import Router, F, Bot
+from html import escape
 from aiogram.types import CallbackQuery, Message
 from aiogram.fsm.context import FSMContext
 from sqlalchemy.ext.asyncio import AsyncSession
