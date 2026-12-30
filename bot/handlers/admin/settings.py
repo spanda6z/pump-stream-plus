@@ -363,7 +363,7 @@ async def manage_faqs(callback: CallbackQuery, session: AsyncSession) -> None:
     lines = ["<b>FAQs</b>\nTap to toggle publish status.\n"]
     for f in faqs:
         pub = "✓" if f.is_published else "✗"
-        lines.append(f"{pub} {f.question[:50]}")
+        lines.append(f"{pub} {escape(f.question[:50])}")
         builder.row(
             InlineKeyboardButton(text=f"{pub} {f.question[:32]}", callback_data=f"faq_toggle:{f.id}"),
             InlineKeyboardButton(text="Edit", callback_data=f"faq_edit:{f.id}"),
@@ -435,7 +435,7 @@ async def manage_documents(callback: CallbackQuery, session: AsyncSession) -> No
     lines = ["<b>Documents</b>\nTap to toggle publish. Upload PDFs with the button below.\n"]
     for d in docs:
         pub = "✓" if d.is_published else "✗"
-        lines.append(f"{pub} {d.title}")
+        lines.append(f"{pub} {escape(d.title[:70])}")
         builder.row(
             InlineKeyboardButton(text=f"{pub} {d.title[:32]}", callback_data=f"doc_toggle:{d.id}"),
             InlineKeyboardButton(text="Edit", callback_data=f"doc_edit:{d.id}"),
