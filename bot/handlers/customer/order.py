@@ -276,8 +276,8 @@ async def confirm_order(
         .options(selectinload(Package.service))
     )
     package = result.scalar_one_or_none()
-    if not package:
-        await callback.answer("Package no longer available.", show_alert=True)
+    if not package or not package.is_active:
+        await callback.answer("This package is no longer available. Please select another package.", show_alert=True)
         await state.clear()
         return
 
@@ -300,7 +300,7 @@ async def confirm_order(
     await callback.message.edit_text(
         f"<b>Order received</b>\n\n"
         f"Reference: <code>{order.reference}</code>\n\n"
-        f"Your invoice is below. Please complete payment and notify support with the transaction signature.",
+        f"Your invoice is below. Payment confirmation is handled manually by the Pump Stream team.",
         parse_mode="HTML",
     )
     await callback.message.answer(inv_text, parse_mode="Markdown")
