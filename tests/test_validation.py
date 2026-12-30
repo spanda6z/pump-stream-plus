@@ -1,6 +1,10 @@
 import unittest
 
-from bot.services.validation import is_valid_pump_fun_url
+from bot.services.validation import (
+    is_valid_pump_fun_url,
+    is_valid_solana_address,
+    is_valid_telegram_username,
+)
 
 
 class PumpFunUrlValidationTests(unittest.TestCase):
@@ -21,6 +25,19 @@ class PumpFunUrlValidationTests(unittest.TestCase):
         self.assertFalse(is_valid_pump_fun_url("not a url"))
         self.assertFalse(is_valid_pump_fun_url("https://pump.fun:bad/coin/abc123"))
         self.assertFalse(is_valid_pump_fun_url("https://pump.fun/" + "a" * 600))
+
+    def test_validates_solana_public_keys(self):
+        self.assertTrue(is_valid_solana_address("11111111111111111111111111111111"))
+        self.assertFalse(is_valid_solana_address("not-a-wallet"))
+        self.assertFalse(is_valid_solana_address("0" * 32))
+        self.assertFalse(is_valid_solana_address("1" * 31))
+
+    def test_validates_telegram_usernames(self):
+        self.assertTrue(is_valid_telegram_username("PumpStreamSupport"))
+        self.assertTrue(is_valid_telegram_username("team_12345"))
+        self.assertFalse(is_valid_telegram_username("abc"))
+        self.assertFalse(is_valid_telegram_username("bad-name"))
+        self.assertFalse(is_valid_telegram_username("12345"))
 
 
 if __name__ == "__main__":
