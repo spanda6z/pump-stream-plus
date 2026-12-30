@@ -211,9 +211,9 @@ async def seed_initial_data(session: AsyncSession) -> None:
             "question": "How is my payment confirmed?",
             "answer": (
                 "Payment confirmation is performed manually by the Pump Stream administration team. "
-                "There is no automatic on-chain verification. After you send payment, contact support "
-                "or reply in the bot with your transaction signature. An administrator will review "
-                "manually and update the payment status."
+                "There is no automatic on-chain verification. After sending payment, contact Admin "
+                "Support with your order reference if you need assistance. An administrator will "
+                "review the payment manually and update its status."
             ),
             "sort_order": 5,
         },
