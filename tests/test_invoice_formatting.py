@@ -36,6 +36,8 @@ class InvoiceFormattingTests(unittest.TestCase):
         self.assertIn("A &amp; B &lt;unsafe&gt;", rendered)
         self.assertNotIn("<script>", rendered)
         self.assertNotIn("<img", rendered)
+        pdf = InvoiceService(None).generate_pdf(order, invoice)
+        self.assertTrue(pdf.startswith(b"%PDF"))
 
     def test_unconfigured_wallet_never_displays_payment_address(self):
         order = SimpleNamespace(
