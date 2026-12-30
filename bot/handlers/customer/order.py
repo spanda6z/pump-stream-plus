@@ -72,7 +72,7 @@ async def select_service(callback: CallbackQuery, session: AsyncSession, state: 
     await state.update_data(service_id=service.id, service_name=service.name)
     await state.set_state(OrderStates.selecting_package)
     await callback.message.edit_text(
-        f"<b>{service.name}</b>\n\nSelect a package:",
+        f"<b>{escape(service.name)}</b>\n\nSelect a package:",
         reply_markup=packages_kb(packages, service.id),
         parse_mode="HTML",
     )
@@ -211,19 +211,19 @@ async def enter_extra(message: Message, state: FSMContext) -> None:
 async def show_review(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
     text = (
-        "<b>PUMP STREAM — ORDER SUMMARY</b>\\n\\n"
-        f"<b>Service:</b> {escape(str(data.get('service_name') or '—'))}\\n"
-        f"<b>Package:</b> {escape(str(data.get('package_name') or '—'))}\\n"
-        f"<b>Details:</b> {escape(str(data.get('duration_or_qty') or '—'))}\\n"
-        f"<b>Inclusions:</b> {escape(str(data.get('inclusions') or '—'))}\\n\\n"
-        f"<b>Project:</b> {escape(str(data.get('project_name') or '—'))}\\n"
-        f"<b>Ticker:</b> ${escape(str(data.get('token_ticker') or '—'))}\\n"
-        f"<b>Pump.fun:</b> {escape(str(data.get('pump_fun_url') or '—'))}\\n"
-        f"<b>Contact:</b> @{escape(str(data.get('contact_username') or '—'))}\\n"
+        "<b>PUMP STREAM — ORDER SUMMARY</b>\n\n"
+        f"<b>Service:</b> {escape(str(data.get('service_name') or '—'))}\n"
+        f"<b>Package:</b> {escape(str(data.get('package_name') or '—'))}\n"
+        f"<b>Details:</b> {escape(str(data.get('duration_or_qty') or '—'))}\n"
+        f"<b>Inclusions:</b> {escape(str(data.get('inclusions') or '—'))}\n\n"
+        f"<b>Project:</b> {escape(str(data.get('project_name') or '—'))}\n"
+        f"<b>Ticker:</b> ${escape(str(data.get('token_ticker') or '—'))}\n"
+        f"<b>Pump.fun:</b> {escape(str(data.get('pump_fun_url') or '—'))}\n"
+        f"<b>Contact:</b> @{escape(str(data.get('contact_username') or '—'))}\n"
     )
     if data.get("extra_data"):
-        text += f"\\n<b>Additional notes:</b>\\n{escape(str(data.get('extra_data')))}\\n"
-    text += f"\\n<b>Total:</b> {escape(str(data.get('price_sol') or '—'))} SOL\\n\\n"
+        text += f"\n<b>Additional notes:</b>\n{escape(str(data.get('extra_data')))}\n"
+    text += f"\n<b>Total:</b> {escape(str(data.get('price_sol') or '—'))} SOL\n\n"
     text += "Please review carefully before confirming."
 
     await state.set_state(OrderStates.reviewing_order)
@@ -337,13 +337,14 @@ async def confirm_order(
     await state.clear()
     await callback.answer()
 
+    customer_contact = order.contact_username or callback.from_user.username or "—"
     admin_text = (
         f"<b>New Order</b>\n"
-        f"Ref: <code>{order.reference}</code>\n"
-        f"Service: {order.service_name_snapshot or '—'}\n"
-        f"Package: {order.package_name_snapshot or '—'} · {order.total_sol:g} SOL\n"
-        f"Project: {order.project_name} (${order.token_ticker})\n"
-        f"Customer: @{escape(str(order.contact_username or callback.from_user.username or \"—\"))} ({callback.from_user.id})"
+        f"Ref: <code>{escape(order.reference)}</code>\n"
+        f"Service: {escape(order.service_name_snapshot or '—')}\n"
+        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\n"
+        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\n"
+        f"Customer: @{escape(str(customer_contact))} ({callback.from_user.id})"
     )
     for admin_id in settings.admin_id_list:
         try:
