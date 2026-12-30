@@ -17,6 +17,11 @@ class OrderStates(StatesGroup):
 class AdminStates(StatesGroup):
     # Package management
     adding_package = State()
+    add_pkg_service = State()
+    add_pkg_name = State()
+    add_pkg_price = State()
+    add_pkg_inclusions = State()
+    add_pkg_duration = State()
     editing_package = State()
     edit_pkg_name = State()
     edit_pkg_price = State()
