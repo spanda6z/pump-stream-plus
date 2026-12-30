@@ -8,15 +8,10 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 from bot.db.models import Package, Service, Order, FAQ, Document
 
 
-SERVICE_EMOJI = {
-    "takes": "🎬",
-    "callouts": "📢",
-    "livestream": "🔴",
-}
+SERVICE_EMOJI = {"takes": "🎬", "callouts": "📢", "livestream": "🔴"}
 
 
 def main_menu_kb() -> InlineKeyboardMarkup:
-    """Mixed two-column navigation with prominent ordering actions."""
     builder = InlineKeyboardBuilder()
     builder.row(
         InlineKeyboardButton(text="🛒 Place an Order", callback_data="menu:order"),
@@ -24,22 +19,18 @@ def main_menu_kb() -> InlineKeyboardMarkup:
     )
     builder.row(
         InlineKeyboardButton(text="✨ Our Services", callback_data="menu:order"),
-        InlineKeyboardButton(text="👤 My Account", callback_data="menu:account"),
-    )
-    builder.row(
         InlineKeyboardButton(text="👨‍💻 Admin Support", callback_data="menu:support"),
-        InlineKeyboardButton(text="❓ FAQ", callback_data="menu:faq"),
     )
     builder.row(
+        InlineKeyboardButton(text="❓ FAQ", callback_data="menu:faq"),
         InlineKeyboardButton(text="📄 Documents", callback_data="menu:documents"),
-        InlineKeyboardButton(text="📢 Announcements", callback_data="menu:announcements"),
     )
     return builder.as_markup()
 
 
 def services_kb(services: List[Service]) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    active = [s for s in services if s.is_active]
+    active = [service for service in services if service.is_active]
     for index in range(0, len(active), 2):
         row = []
         for service in active[index:index + 2]:
@@ -55,14 +46,13 @@ def services_kb(services: List[Service]) -> InlineKeyboardMarkup:
 
 def packages_kb(packages: List[Package], service_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    active = [p for p in packages if p.is_active]
+    active = [package for package in packages if package.is_active]
     for index in range(0, len(active), 2):
         row = []
         for package in active[index:index + 2]:
             price = f"{package.price_sol:g}"
-            label = f"{package.name} · {price} SOL"
             row.append(InlineKeyboardButton(
-                text=label,
+                text=f"{package.name} · {price} SOL",
                 callback_data=f"package:{package.id}",
             ))
         builder.row(*row)
@@ -83,11 +73,7 @@ def order_review_kb() -> InlineKeyboardMarkup:
 
 def my_orders_kb(orders: List[Order]) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    status_icon = {
-        "awaiting_payment": "⏳",
-        "payment_under_review": "🔎",
-        "payment_confirmed": "✅",
-    }
+    status_icon = {"awaiting_payment": "⏳", "payment_under_review": "🔎", "payment_confirmed": "✅"}
     for order in orders[:20]:
         icon = status_icon.get(order.payment_status.value, "•")
         status = order.payment_status.value.replace("_", " ").title()
