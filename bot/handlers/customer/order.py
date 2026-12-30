@@ -1,6 +1,7 @@
 """Customer order flow: service → package → details → review → confirm."""
 
 from html import escape
+from decimal import Decimal
 import re
 from typing import Optional
 from uuid import uuid4
@@ -253,7 +254,7 @@ async def confirm_order(
     bot: Bot,
 ) -> None:
     data = await state.get_data()
-    required = ["package_id", "project_name", "token_ticker", "pump_fun_url", "submission_key"]
+    required = ["package_id", "project_name", "token_ticker", "pump_fun_url", "submission_key", "price_sol"]
     if not all(k in data for k in required):
         await callback.answer("Order data incomplete. Please start again.", show_alert=True)
         await state.clear()
@@ -276,8 +277,8 @@ async def confirm_order(
         .options(selectinload(Package.service))
     )
     package = result.scalar_one_or_none()
-    if not package or not package.is_active:
-        await callback.answer("This package is no longer available. Please select another package.", show_alert=True)
+    if not package or not package.is_active or package.service is None or not package.service.is_active:
+        await callback.answer("This package or service is no longer available. Please select another option.", show_alert=True)
         await state.clear()
         return
 
@@ -291,14 +292,12 @@ async def confirm_order(
             contact_username=data.get("contact_username"),
             extra_data=data.get("extra_data"),
             submission_key=data["submission_key"],
+            expected_price=Decimal(data["price_sol"]),
         )
-    except ValueError:
+    except ValueError as exc:
         await session.rollback()
         await state.clear()
-        await callback.answer(
-            "This package is no longer available. Please start a new order.",
-            show_alert=True,
-        )
+        await callback.answer(str(exc), show_alert=True)
         return
     invoice = await inv_svc.create_invoice(order)
     await session.commit()
