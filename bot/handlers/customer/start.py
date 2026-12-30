@@ -1,0 +1,46 @@
+""" /start and main menu """
+
+from aiogram import Router, F
+from aiogram.filters import CommandStart, Command
+from aiogram.types import Message, CallbackQuery
+from aiogram.fsm.context import FSMContext
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from bot.keyboards.customer import main_menu_kb
+from bot.services.order_service import OrderService
+
+router = Router(name="start")
+
+
+WELCOME = (
+    "<b>PUMP STREAM</b>\n\n"
+    "PROMOTIONAL SERVICES FOR THE PUMP.FUN ECOSYSTEM.\n\n"
+    "<b>PROMOTION. VISIBILITY. EXPOSURE.</b>\n\n"
+    "Select an option below to continue."
+)
+
+
+@router.message(CommandStart())
+async def cmd_start(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    await state.clear()
+    svc = OrderService(session)
+    await svc.get_or_create_user(
+        telegram_id=message.from_user.id,
+        username=message.from_user.username,
+        first_name=message.from_user.first_name,
+        last_name=message.from_user.last_name,
+    )
+    await message.answer(WELCOME, reply_markup=main_menu_kb(), parse_mode="HTML")
+
+
+@router.message(Command("menu"))
+async def cmd_menu(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await message.answer(WELCOME, reply_markup=main_menu_kb(), parse_mode="HTML")
+
+
+@router.callback_query(F.data == "menu:main")
+async def cb_main_menu(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await callback.message.edit_text(WELCOME, reply_markup=main_menu_kb(), parse_mode="HTML")
+    await callback.answer()
