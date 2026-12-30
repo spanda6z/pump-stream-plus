@@ -716,7 +716,7 @@ async def customer_search(message: Message, session: AsyncSession, state: FSMCon
             )
             users = list(result.scalars().all())
     else:
-        escaped_term = term.replace("%", r"\\%").replace("_", r"\\_")
+        escaped_term = term.replace("%", "\\%").replace("_", "\\_")
         result = await session.execute(
             query.where(
                 or_(
