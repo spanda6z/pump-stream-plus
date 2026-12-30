@@ -110,6 +110,10 @@ python -m bot.main
 
 ---
 
+## Operations Guide
+
+See [docs/OPERATIONS_GUIDE.md](docs/OPERATIONS_GUIDE.md) for administrator workflows, manual payment review, content publishing, and maintenance guidance.
+
 ## Admin Access
 
 Only Telegram user IDs listed in `ADMIN_IDS` (or stored in the `admins` table) can use `/admin`.
