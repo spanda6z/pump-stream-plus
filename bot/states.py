@@ -60,3 +60,4 @@ class AdminStates(StatesGroup):
     adding_announcement_body = State()
     editing_announcement_title = State()
     editing_announcement_body = State()
+    uploading_banner = State()
