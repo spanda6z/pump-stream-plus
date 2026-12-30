@@ -7,6 +7,15 @@ from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from bot.db.models import Order, Package, OrderStatus, PaymentStatus
 
+ADMIN_ORDER_STATUSES = (
+    OrderStatus.ORDER_RECORDED,
+    OrderStatus.AWAITING_CONFIRMATION,
+    OrderStatus.READY_FOR_ADMIN_HANDLING,
+    OrderStatus.IN_PROGRESS,
+    OrderStatus.COMPLETED,
+    OrderStatus.CANCELLED,
+)
+
 
 def admin_main_kb() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
@@ -84,7 +93,7 @@ def payment_status_kb(order_id: int) -> InlineKeyboardMarkup:
 
 def order_status_kb(order_id: int) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
-    for s in OrderStatus:
+    for s in ADMIN_ORDER_STATUSES:
         label = s.value.replace("_", " ").title()
         builder.row(
             InlineKeyboardButton(
