@@ -9,7 +9,7 @@ class CustomerSearchPatternTests(unittest.TestCase):
     def test_escapes_sql_like_wildcards_and_escape_character(self):
         self.assertEqual(
             _escape_like_term(r"100%_ready\\"),
-            r"100\\%\\_ready\\\\",
+            r"100\%\_ready\\\\",
         )
 
     def test_leaves_plain_search_terms_unchanged(self):
