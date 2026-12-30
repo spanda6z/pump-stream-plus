@@ -53,18 +53,18 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
         f"<b>Order {order.reference}</b>\n\n"
         f"Service: {order.service_name_snapshot or '—'}\n"
         f"Package: {order.package_name_snapshot or '—'} · {order.total_sol:g} SOL\n"
-        f"Project: {order.project_name} (${order.token_ticker})\n"
-        f"URL: {order.pump_fun_url}\n"
-        f"Contact: @{order.contact_username or (user.username if user else '—')}\n"
+        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\n"
+        f"URL: {escape(order.pump_fun_url)}\n"
+        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\n"
         f"Telegram ID: {user.telegram_id if user else '—'}\n\n"
         f"Order status: {order.status.value}\n"
         f"Payment status: {order.payment_status.value}\n"
         f"Created: {order.created_at.strftime('%Y-%m-%d %H:%M') if order.created_at else '—'}"
     )
     if order.extra_data:
-        text += f"\n\nCustomer notes:\n{order.extra_data}"
+        text += f"\n\nCustomer notes:\n{escape(order.extra_data)}"
     if order.notes:
-        text += f"\n\n<b>Internal notes:</b>\n{order.notes}"
+        text += f"\n\n<b>Internal notes:</b>\n{escape(order.notes)}"
 
     await callback.message.edit_text(
         text,
@@ -190,8 +190,8 @@ async def search_order(message: Message, session: AsyncSession, state: FSMContex
     user = order.user
     text = (
         f"<b>Order {order.reference}</b>\n\n"
-        f"Service: {pkg.service.name if pkg and pkg.service else '—'}\n"
-        f"Package: {pkg.name if pkg else '—'} · {order.total_sol:g} SOL\n"
+        f"Service: {escape(order.service_name_snapshot or '—')}\n"
+        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\n"
         f"Project: {order.project_name} (${order.token_ticker})\n"
         f"Contact: @{order.contact_username or (user.username if user else '—')}\n"
         f"Order status: {order.status.value}\n"
