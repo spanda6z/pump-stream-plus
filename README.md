@@ -26,7 +26,8 @@ Professional Telegram bot for Pump.fun promotional service order intake, invoici
 - Dashboard overview (counts by status)
 - Manage & search orders
 - Manual order and payment status updates (independent workflows)
-- Package catalogue editing, pricing and availability controls
+- Service pages and package catalogue editing, pricing and availability controls
+- Customer records and invoice browser
 - Configure and validate payment wallet & support username
 - Create, edit, publish and unpublish announcements
 - Broadcast messages to all users
