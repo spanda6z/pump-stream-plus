@@ -73,5 +73,5 @@ async def view_invoice(callback: CallbackQuery, session: AsyncSession) -> None:
 
     inv_svc = InvoiceService(session)
     text = inv_svc.format_invoice_message(order, order.invoice)
-    await callback.message.answer(text, parse_mode="Markdown")
+    await callback.message.answer(text, parse_mode="HTML")
     await callback.answer()
