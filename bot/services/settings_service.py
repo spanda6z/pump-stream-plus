@@ -1,6 +1,7 @@
 """Bot settings stored in database (overridable defaults)."""
 
 from typing import Optional
+import re
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,4 +51,5 @@ class SettingsService:
         return wallet if is_valid_solana_address(wallet) else ""
 
     async def get_invoice_prefix(self) -> str:
-        return (await self.get("invoice_prefix")) or "PS"
+        prefix = ((await self.get("invoice_prefix")) or "PS").strip().upper()
+        return prefix if re.fullmatch(r"[A-Z0-9]{1,16}", prefix) else "PS"
