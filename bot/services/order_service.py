@@ -18,6 +18,7 @@ from bot.db.models import (
     PaymentStatusHistory,
     User,
     Package,
+    Service,
     Invoice,
 )
 from bot.services.settings_service import SettingsService
@@ -87,13 +88,17 @@ class OrderService:
             .execution_options(populate_existing=True)
         )
         package = package_result.scalar_one_or_none()
-        if (
-            package is None
-            or not package.is_active
-            or package.service is None
-            or not package.service.is_active
-        ):
-            raise ValueError("This package or service is no longer available.")
+        if package is None or not package.is_active:
+            raise ValueError("This package is no longer available.")
+        # Lock the parent service as well so an admin deactivation cannot race
+        # the final order confirmation check.
+        service = await self.session.scalar(
+            select(Service)
+            .where(Service.id == package.service_id)
+            .with_for_update()
+        )
+        if service is None or not service.is_active:
+            raise ValueError("This service is no longer available.")
         if package.price_sol != expected_price:
             raise ValueError("The package price has changed. Please restart your order and review the updated price.")
 
@@ -115,8 +120,8 @@ class OrderService:
             user_id=user.id,
             package_id=package.id,
             submission_key=submission_key,
-            service_code_snapshot=package.service.code if package.service else "",
-            service_name_snapshot=package.service.name if package.service else "Service",
+            service_code_snapshot=service.code,
+            service_name_snapshot=service.name,
             package_code_snapshot=package.code,
             package_name_snapshot=package.name,
             package_inclusions_snapshot=package.inclusions,
