@@ -3,7 +3,8 @@
 from html import escape
 
 from aiogram import Router, F
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, InlineKeyboardButton
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,9 +60,12 @@ async def announcement_detail(callback: CallbackQuery, session: AsyncSession) ->
         f"<i>{published}</i>\n\n"
         f"{escape(item.body)}"
     )
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="« Back to Announcements", callback_data="menu:announcements"))
+    builder.row(InlineKeyboardButton(text="« Main Menu", callback_data="menu:main"))
     await callback.message.edit_text(
         text,
-        reply_markup=announcements_kb([item]),
+        reply_markup=builder.as_markup(),
         parse_mode="HTML",
     )
     await callback.answer()
