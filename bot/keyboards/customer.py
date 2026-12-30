@@ -89,17 +89,20 @@ def order_review_kb() -> InlineKeyboardMarkup:
 def my_orders_kb(orders: List[Order]) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     status_icon = {
-        "awaiting_payment": "⏳",
-        "payment_under_review": "🔎",
-        "payment_confirmed": "✅",
+        "order_recorded": "📝",
+        "awaiting_confirmation": "⏳",
+        "ready_for_admin_handling": "📌",
+        "in_progress": "🔄",
+        "completed": "✅",
+        "cancelled": "✕",
     }
-    for o in orders[:20]:
-        icon = status_icon.get(o.payment_status.value, "•")
-        status = o.payment_status.value.replace("_", " ").title()
+    for order in orders[:20]:
+        icon = status_icon.get(order.status.value, "•")
+        status = order.status.value.replace("_", " ").title()
         builder.row(
             InlineKeyboardButton(
-                text=f"{icon}  {o.reference}  ·  {status}",
-                callback_data=f"myorder:{o.id}",
+                text=f"{icon}  {order.reference}  ·  {status}",
+                callback_data=f"myorder:{order.id}",
             )
         )
     builder.row(
