@@ -47,24 +47,23 @@ async def view_order(callback: CallbackQuery, session: AsyncSession) -> None:
         await callback.answer("Order not found.", show_alert=True)
         return
 
-    pkg = order.package
     user = order.user
     text = (
-        f"<b>Order {order.reference}</b>\n\n"
-        f"Service: {order.service_name_snapshot or '—'}\n"
-        f"Package: {order.package_name_snapshot or '—'} · {order.total_sol:g} SOL\n"
-        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\n"
-        f"URL: {escape(order.pump_fun_url)}\n"
-        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\n"
-        f"Telegram ID: {user.telegram_id if user else '—'}\n\n"
-        f"Order status: {order.status.value}\n"
-        f"Payment status: {order.payment_status.value}\n"
+        f"<b>Order {escape(order.reference)}</b>\\n\\n"
+        f"Service: {escape(order.service_name_snapshot or '—')}\\n"
+        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\\n"
+        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\\n"
+        f"URL: {escape(order.pump_fun_url)}\\n"
+        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\\n"
+        f"Telegram ID: {user.telegram_id if user else '—'}\\n\\n"
+        f"Order status: {escape(order.status.value)}\\n"
+        f"Payment status: {escape(order.payment_status.value)}\\n"
         f"Created: {order.created_at.strftime('%Y-%m-%d %H:%M') if order.created_at else '—'}"
     )
     if order.extra_data:
-        text += f"\n\nCustomer notes:\n{escape(order.extra_data)}"
+        text += f"\\n\\nCustomer notes:\\n{escape(order.extra_data)}"
     if order.notes:
-        text += f"\n\n<b>Internal notes:</b>\n{escape(order.notes)}"
+        text += f"\\n\\n<b>Internal notes:</b>\\n{escape(order.notes)}"
 
     await callback.message.edit_text(
         text,
