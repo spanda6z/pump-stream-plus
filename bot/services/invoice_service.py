@@ -61,6 +61,20 @@ class InvoiceService:
         inclusions = order.package_inclusions_snapshot or "See package details"
         wallet = invoice.payment_wallet
 
+        payment_lines = (
+            [
+                "Payment wallet is not configured. Do not send funds yet.",
+                "Contact Admin Support with your order reference.",
+            ]
+            if not wallet or wallet.startswith("NOT CONFIGURED")
+            else [
+                "Send the exact amount to the wallet below.",
+                "After payment, contact Admin Support with your order reference if you need assistance.",
+                "",
+                f"Wallet: <code>{escape(wallet)}</code>",
+            ]
+        )
+
         lines = [
             "━━━━━━━━━━━━━━━━━━━━",
             "PUMP STREAM — INVOICE",
@@ -81,10 +95,7 @@ class InvoiceService:
             f"Amount Due:  {order.total_sol:g} SOL",
             "",
             "PAYMENT INSTRUCTIONS",
-            "Send the exact amount to the wallet below.",
-            "After payment, contact Admin Support with your order reference if you need assistance.",
-            "",
-            f"Wallet: <code>{escape(wallet)}</code>",
+            *payment_lines,
             "",
             f"Status: {invoice.status.value.replace('_', ' ').title()}",
             "",
@@ -166,13 +177,13 @@ class InvoiceService:
         )
         story.append(table)
         story.append(Spacer(1, 16))
-        story.append(
-            Paragraph(
-                "Payment is confirmed manually by the Pump Stream administration team. "
-                "Do not rely on automated on-chain verification.",
-                body,
-            )
+        payment_note = (
+            "The payment wallet is not configured. Do not send funds. Contact Admin Support before paying."
+            if not invoice.payment_wallet or invoice.payment_wallet.startswith("NOT CONFIGURED")
+            else "Payment is confirmed manually by the Pump Stream administration team. "
+            "Do not rely on automated on-chain verification."
         )
+        story.append(Paragraph(payment_note, body))
         story.append(Spacer(1, 8))
         story.append(Paragraph("Thank you for choosing Pump Stream.", body))
 
