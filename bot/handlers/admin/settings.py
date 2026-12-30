@@ -81,6 +81,129 @@ async def set_support(message: Message, session: AsyncSession, state: FSMContext
     await message.answer(f"Support username set to @{escape(username)}")
 
 
+# ── Services ──────────────────────────────────────────────────
+
+@router.callback_query(F.data == "admin:services")
+async def manage_services(callback: CallbackQuery, session: AsyncSession) -> None:
+    result = await session.execute(select(Service).order_by(Service.sort_order, Service.name))
+    services = list(result.scalars().all())
+    builder = InlineKeyboardBuilder()
+    for service in services:
+        status = "✓" if service.is_active else "○"
+        builder.row(
+            InlineKeyboardButton(
+                text=f"{status} {service.name[:40]}",
+                callback_data=f"admin_service:{service.id}",
+            )
+        )
+    builder.row(InlineKeyboardButton(text="« Admin Panel", callback_data="admin:main"))
+    await callback.message.edit_text(
+        "<b>Manage Services</b>\n\nSelect a service to edit its public details or availability.",
+        reply_markup=builder.as_markup(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("admin_service:"))
+async def view_service(callback: CallbackQuery, session: AsyncSession) -> None:
+    service_id = int(callback.data.split(":")[1])
+    service = await session.get(Service, service_id)
+    if service is None:
+        await callback.answer("Service not found.", show_alert=True)
+        return
+    package_count = await session.scalar(
+        select(sqlfunc.count(Package.id)).where(Package.service_id == service.id)
+    ) or 0
+    text = (
+        f"<b>{escape(service.name)}</b>\n\n"
+        f"Code: <code>{escape(service.code)}</code>\n"
+        f"Status: {'Active' if service.is_active else 'Inactive'}\n"
+        f"Packages: {package_count}\n\n"
+        f"<b>Description</b>\n{escape((service.description or '—')[:500])}"
+    )
+    builder = InlineKeyboardBuilder()
+    builder.row(InlineKeyboardButton(text="Edit Name", callback_data=f"service_edit_name:{service.id}"))
+    builder.row(InlineKeyboardButton(text="Edit Description", callback_data=f"service_edit_description:{service.id}"))
+    builder.row(
+        InlineKeyboardButton(
+            text="Disable Service" if service.is_active else "Enable Service",
+            callback_data=f"service_toggle:{service.id}",
+        )
+    )
+    builder.row(InlineKeyboardButton(text="« Services", callback_data="admin:services"))
+    await callback.message.edit_text(text, reply_markup=builder.as_markup(), parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("service_toggle:"))
+async def toggle_service(callback: CallbackQuery, session: AsyncSession) -> None:
+    service_id = int(callback.data.split(":")[1])
+    service = await session.get(Service, service_id)
+    if service is None:
+        await callback.answer("Service not found.", show_alert=True)
+        return
+    service.is_active = not service.is_active
+    await session.commit()
+    await callback.answer("Service enabled." if service.is_active else "Service disabled.")
+    callback.data = f"admin_service:{service_id}"
+    await view_service(callback, session)
+
+
+@router.callback_query(F.data.startswith("service_edit_name:"))
+async def edit_service_name_start(callback: CallbackQuery, state: FSMContext) -> None:
+    service_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_service_id=service_id)
+    await state.set_state(AdminStates.edit_service_name)
+    await callback.message.edit_text("Send the replacement service name:")
+    await callback.answer()
+
+
+@router.message(AdminStates.edit_service_name)
+async def edit_service_name_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    name = (message.text or "").strip()
+    if len(name) < 2 or len(name) > 255 or len(escape(name)) > 800:
+        await message.answer("Service name must be 2–255 characters and safe to display.")
+        return
+    data = await state.get_data()
+    service = await session.get(Service, data.get("edit_service_id"))
+    if service is None:
+        await state.clear()
+        await message.answer("Service not found.")
+        return
+    service.name = name
+    await session.commit()
+    await state.clear()
+    await message.answer(f"Service name updated to <b>{escape(name)}</b>.", parse_mode="HTML")
+
+
+@router.callback_query(F.data.startswith("service_edit_description:"))
+async def edit_service_description_start(callback: CallbackQuery, state: FSMContext) -> None:
+    service_id = int(callback.data.split(":")[1])
+    await state.update_data(edit_service_id=service_id)
+    await state.set_state(AdminStates.edit_service_description)
+    await callback.message.edit_text("Send the replacement service description (or - to clear it):")
+    await callback.answer()
+
+
+@router.message(AdminStates.edit_service_description)
+async def edit_service_description_save(message: Message, session: AsyncSession, state: FSMContext) -> None:
+    description = (message.text or "").strip()
+    if description != "-" and len(escape(description)) > 1500:
+        await message.answer("Description is too long (maximum 1,500 rendered characters).")
+        return
+    data = await state.get_data()
+    service = await session.get(Service, data.get("edit_service_id"))
+    if service is None:
+        await state.clear()
+        await message.answer("Service not found.")
+        return
+    service.description = None if description == "-" else description
+    await session.commit()
+    await state.clear()
+    await message.answer("Service description updated.")
+
+
 # ── Packages ──────────────────────────────────────────────────
 
 @router.callback_query(F.data == "admin:packages")
