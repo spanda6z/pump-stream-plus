@@ -96,6 +96,7 @@ class OrderService:
             select(Service)
             .where(Service.id == package.service_id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if service is None or not service.is_active:
             raise ValueError("This service is no longer available.")
