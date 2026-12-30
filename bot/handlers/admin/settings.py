@@ -111,7 +111,7 @@ async def view_package(callback: CallbackQuery, session: AsyncSession) -> None:
         f"Price: <b>{pkg.price_sol:g} SOL</b>\n"
         f"Duration/Qty: {escape(pkg.duration_or_qty or '—')}\n"
         f"Status: {active}\n\n"
-        f"<b>Inclusions:</b>\n{escape(pkg.inclusions or '—')}"
+        f"<b>Inclusions:</b>\n{escape((pkg.inclusions or '—')[:400])}"
     )
     await callback.message.edit_text(text, reply_markup=package_edit_kb(pkg.id), parse_mode="HTML")
     await callback.answer()
@@ -202,8 +202,8 @@ async def edit_pkg_inc_prompt(callback: CallbackQuery, state: FSMContext) -> Non
 async def save_pkg_inc(message: Message, session: AsyncSession, state: FSMContext) -> None:
     data = await state.get_data()
     text = (message.text or "").strip()
-    if not text:
-        await message.answer("Inclusions cannot be empty.")
+    if not text or len(escape(text)) > 1500:
+        await message.answer("Inclusions must be non-empty and no more than 1,500 rendered characters.")
         return
     result = await session.execute(select(Package).where(Package.id == data.get("edit_pkg_id")))
     pkg = result.scalar_one_or_none()
@@ -301,8 +301,8 @@ async def add_pkg_price(message: Message, state: FSMContext) -> None:
 @router.message(AdminStates.add_pkg_inclusions)
 async def add_pkg_inclusions(message: Message, state: FSMContext) -> None:
     text = (message.text or "").strip()
-    if not text:
-        await message.answer("Inclusions cannot be empty.")
+    if not text or len(escape(text)) > 1500:
+        await message.answer("Inclusions must be non-empty and no more than 1,500 rendered characters.")
         return
     await state.update_data(add_pkg_inclusions=text)
     await state.set_state(AdminStates.add_pkg_duration)
@@ -402,8 +402,8 @@ async def add_faq_start(callback: CallbackQuery, state: FSMContext) -> None:
 @router.message(AdminStates.adding_faq_question)
 async def add_faq_question(message: Message, state: FSMContext) -> None:
     q = (message.text or "").strip()
-    if len(q) < 5:
-        await message.answer("Question too short.")
+    if len(q) < 5 or len(q) > 512 or len(escape(q)) > 800:
+        await message.answer("Question must be 5–512 characters and safe to display.")
         return
     await state.update_data(faq_question=q)
     await state.set_state(AdminStates.adding_faq_answer)
@@ -413,8 +413,8 @@ async def add_faq_question(message: Message, state: FSMContext) -> None:
 @router.message(AdminStates.adding_faq_answer)
 async def add_faq_answer(message: Message, session: AsyncSession, state: FSMContext) -> None:
     a = (message.text or "").strip()
-    if len(a) < 5:
-        await message.answer("Answer too short.")
+    if len(a) < 5 or len(escape(a)) > 2500:
+        await message.answer("Answer must be at least 5 characters and no more than 2,500 rendered characters.")
         return
     data = await state.get_data()
     count = await session.scalar(select(sqlfunc.count(FAQ.id))) or 0
