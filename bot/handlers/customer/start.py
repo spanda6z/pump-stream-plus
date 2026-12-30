@@ -13,10 +13,18 @@ router = Router(name="start")
 
 
 WELCOME = (
-    "<b>PUMP STREAM</b>\n\n"
-    "PROMOTIONAL SERVICES FOR THE PUMP.FUN ECOSYSTEM.\n\n"
-    "<b>PROMOTION. VISIBILITY. EXPOSURE.</b>\n\n"
-    "Select an option below to continue."
+    "🚀 <b>WELCOME TO PUMP STREAM</b>\n\n"
+    "Your Professional Promotional Platform for the "
+    "<b>Pump.fun</b> Ecosystem.\n\n"
+    "We provide promotional services designed to help projects "
+    "gain visibility and exposure through:\n\n"
+    "🎬 <b>Takes Video Promotion</b> — Animated videos and promotional posts.\n"
+    "📢 <b>Pump.fun Callouts</b> — Dedicated token promotion packages.\n"
+    "🔴 <b>Pump.fun Livestream</b> — Flexible livestream promotional packages.\n\n"
+    "━━━━━━━━━━━━━━━━━━━━\n"
+    "<b>PROMOTION. VISIBILITY. EXPOSURE.</b>\n"
+    "━━━━━━━━━━━━━━━━━━━━\n\n"
+    "Choose an option below to get started:"
 )
 
 
