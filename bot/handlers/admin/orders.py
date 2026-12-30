@@ -188,12 +188,12 @@ async def search_order(message: Message, session: AsyncSession, state: FSMContex
         return
     user = order.user
     text = (
-        f"<b>Order {escape(order.reference)}</b>\\n\\n"
-        f"Service: {escape(order.service_name_snapshot or '—')}\\n"
-        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\\n"
-        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\\n"
-        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\\n"
-        f"Order status: {order.status.value}\\n"
+        f"<b>Order {escape(order.reference)}</b>\n\n"
+        f"Service: {escape(order.service_name_snapshot or '—')}\n"
+        f"Package: {escape(order.package_name_snapshot or '—')} · {order.total_sol:g} SOL\n"
+        f"Project: {escape(order.project_name)} (${escape(order.token_ticker)})\n"
+        f"Contact: @{escape(str(order.contact_username or (user.username if user else '—')))}\n"
+        f"Order status: {order.status.value}\n"
         f"Payment status: {order.payment_status.value}"
     )
     await message.answer(text, reply_markup=admin_order_actions_kb(order.id), parse_mode="HTML")
