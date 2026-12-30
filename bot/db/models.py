@@ -106,6 +106,7 @@ class Order(Base):
     reference: Mapped[str] = mapped_column(String(32), unique=True, nullable=False, index=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     package_id: Mapped[int] = mapped_column(ForeignKey("packages.id"), nullable=False)
+    submission_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, unique=True, index=True)
 
     # Immutable catalogue snapshot captured when the order is created.
     service_code_snapshot: Mapped[str] = mapped_column(String(50), nullable=False, default="")
@@ -123,7 +124,7 @@ class Order(Base):
 
     status: Mapped[OrderStatus] = mapped_column(
         Enum(OrderStatus, name="order_status", values_callable=lambda x: [e.value for e in x]),
-        default=OrderStatus.AWAITING_PAYMENT,
+        default=OrderStatus.ORDER_RECORDED,
         nullable=False,
     )
     payment_status: Mapped[PaymentStatus] = mapped_column(
