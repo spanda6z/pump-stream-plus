@@ -1,1 +1,0 @@
-"""Pump Stream Telegram Bot."""
